@@ -33,8 +33,11 @@ export const ONBOARDING_STEPS = [
   'B5',
   'B6',
   'B7',
+  // B8 is the single "Set your target" step (target + timeframe + summary).
+  // Stitch B9 is the same screen in its unsafe-pace guardrail state, not a
+  // separate step — rendering both made the screen appear twice (Imran,
+  // 15 Dec 2026). The guardrail shows inline on B8 when pace is unsafe.
   'B8',
-  'B9',
   'B10',
   'B11',
   'B12',
@@ -46,6 +49,19 @@ export const ONBOARDING_STEPS = [
   'B18',
 ] as const;
 export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
+
+/**
+ * Map a persisted step id from an older draft onto the current flow.
+ * Drafts saved before the B8/B9 merge may sit on 'B9' — that was the same
+ * "Set your target" screen, so resume them on B8 with answers intact.
+ * Unknown values fall back to the start rather than crashing resume.
+ */
+export function normalizeOnboardingStepId(stepId: unknown): OnboardingStepId {
+  if (stepId === 'B9') return 'B8';
+  return (ONBOARDING_STEPS as readonly unknown[]).includes(stepId)
+    ? (stepId as OnboardingStepId)
+    : 'A1';
+}
 
 export interface ScheduleMeal {
   slot: MealSlot;
@@ -174,7 +190,7 @@ export function suggestedTargetKg(draft: OnboardingDraft): number | null {
   return draft.weightKg;
 }
 
-/** Pace options offered on B9, capped at the safe maximum. */
+/** Pace options offered on B8, capped at the safe maximum. */
 export function paceOptions(draft: OnboardingDraft): { pace: number; label: string }[] {
   const goal = effectiveGoalType(draft);
   if ((goal !== 'lose' && goal !== 'gain') || draft.weightKg == null) return [];
@@ -270,9 +286,9 @@ export function validateStep(
         return fail(
           'Your target is the same as or below your current weight — pick a higher target, or change your goal.',
         );
-      return ok;
-    }
-    case 'B9': {
+      // Timeframe/pace lives on this same screen (Stitch B8; B9 is its
+      // unsafe guardrail state): an unsafe pace blocks Continue here, with
+      // the guardrail card + safe-date suggestion shown inline.
       const result = computeOnboardingPlan(draft, today);
       if (!result) return fail('Finish the earlier steps first.');
       return result.ok ? ok : fail(result.message);
@@ -323,7 +339,7 @@ export function draftToProfileInput(draft: OnboardingDraft): ProfileInput | null
     currentWeightKg: draft.weightKg,
     activity: draft.activity,
     goalType: goal,
-    // B9 (pace) comes before B10 (diet style); preview with balanced until chosen.
+    // B8 (target + pace) comes before B10 (diet style); preview with balanced until chosen.
     dietStyle: draft.dietStyle ?? 'balanced',
     healthFlags: draft.healthFlags,
   };
@@ -353,7 +369,7 @@ export function computeOnboardingPlan(
   return result;
 }
 
-/** Weeks from start to goal at the plan pace (for B9/B14 copy). */
+/** Weeks from start to goal at the plan pace (for B8/B14 copy). */
 export function planWeeks(plan: Plan): number {
   return Math.max(0, Math.round(diffDays(plan.startDate, plan.goalDate) / 7));
 }

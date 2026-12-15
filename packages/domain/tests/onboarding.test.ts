@@ -8,6 +8,8 @@ import {
   ftInToCm,
   cmToFtIn,
   kgToLb,
+  normalizeOnboardingStepId,
+  ONBOARDING_STEPS,
   lbToKg,
   paceOptions,
   suggestedTargetKg,
@@ -46,14 +48,30 @@ describe('M2 onboarding plan path matches §16.1 Sam vectors', () => {
     expect(result.plan.macros).toEqual({ proteinG: 119, carbsG: 214, fatG: 63, fibreG: 27 });
   });
 
-  it('unsafe requested date (72 kg by 2027-02-15) blocks B9 with a safe suggestion', () => {
+  it('unsafe requested date (72 kg by 2027-02-15) blocks B8 with a safe suggestion', () => {
     const draft = { ...samDraft(), paceKgPerWeek: null, requestedDate: '2027-02-15' };
     const result = computeOnboardingPlan(draft, '2027-01-04');
     expect(result?.ok).toBe(false);
     if (result?.ok !== false) return;
     expect(result.reason).toBe('unsafe_pace');
     expect(result.suggestedGoalDate).toBe('2027-06-21');
-    expect(validateStep(draft, 'B9', '2027-01-04').ok).toBe(false);
+    expect(validateStep(draft, 'B8', '2027-01-04').ok).toBe(false);
+  });
+
+  it('Set your target is a single step: B8 then B10, no duplicate B9 step', () => {
+    expect(ONBOARDING_STEPS).not.toContain('B9');
+    const b8 = ONBOARDING_STEPS.indexOf('B8');
+    expect(ONBOARDING_STEPS[b8 - 1]).toBe('B7');
+    expect(ONBOARDING_STEPS[b8 + 1]).toBe('B10');
+    // Safe pace passes B8 in one go (no second target screen).
+    expect(validateStep(samDraft(), 'B8', '2027-01-04').ok).toBe(true);
+  });
+
+  it('drafts saved on the old duplicate B9 step resume on B8', () => {
+    expect(normalizeOnboardingStepId('B9')).toBe('B8');
+    expect(normalizeOnboardingStepId('B10')).toBe('B10');
+    expect(normalizeOnboardingStepId('nonsense')).toBe('A1');
+    expect(normalizeOnboardingStepId(undefined)).toBe('A1');
   });
 
   it('pace options are capped at maxSafePace 0.84 for Sam', () => {

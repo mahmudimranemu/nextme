@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GUEST_USER_ID,
   defaultDraft,
+  normalizeOnboardingStepId,
   type OnboardingDraft,
   type OnboardingStepId,
   type Plan,
@@ -88,9 +89,7 @@ export const useOnboardingStore = create<OnboardingState>()(
         }),
       beginGuestSignup: () =>
         set((s) =>
-          s.guestDraft
-            ? { draft: { ...s.guestDraft, stepId: 'B17' as OnboardingStepId } }
-            : s,
+          s.guestDraft ? { draft: { ...s.guestDraft, stepId: 'B17' as OnboardingStepId } } : s,
         ),
       clearGuest: () => set({ guestMode: false, guestDraft: null }),
     }),
@@ -99,14 +98,18 @@ export const useOnboardingStore = create<OnboardingState>()(
       storage: createJSONStorage(() => AsyncStorage),
       version: 2,
       // Merge persisted draft over defaults so new fields never crash resume.
+      // normalizeOnboardingStepId maps pre-merge drafts saved on 'B9' (the
+      // duplicate "Set your target" step) onto B8, answers intact.
       merge: (persisted, current) => {
         const saved = persisted as Partial<OnboardingState> | undefined;
+        const draft = { ...defaultDraft(), ...(saved?.draft ?? {}) };
+        const guestDraft = saved?.guestDraft ? { ...defaultDraft(), ...saved.guestDraft } : null;
         return {
           ...current,
           ...saved,
-          draft: { ...defaultDraft(), ...(saved?.draft ?? {}) },
-          guestDraft: saved?.guestDraft
-            ? { ...defaultDraft(), ...saved.guestDraft }
+          draft: { ...draft, stepId: normalizeOnboardingStepId(draft.stepId) },
+          guestDraft: guestDraft
+            ? { ...guestDraft, stepId: normalizeOnboardingStepId(guestDraft.stepId) }
             : null,
         };
       },

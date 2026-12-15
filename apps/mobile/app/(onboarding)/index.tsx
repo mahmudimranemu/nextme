@@ -88,7 +88,6 @@ const TITLES: Record<OnboardingStepId, { title: string; subtitle?: string }> = {
   B6: { title: 'Anything we should know? (optional)' },
   B7: { title: 'Your body status' },
   B8: { title: 'Set your target' },
-  B9: { title: 'Set your target' },
   B10: { title: 'Choose your eating style' },
   B11: { title: 'Plan around your day' },
   B12: { title: 'Before we build your future you' },
@@ -100,7 +99,8 @@ const TITLES: Record<OnboardingStepId, { title: string; subtitle?: string }> = {
   B18: { title: 'Gentle reminders, never spam' },
 };
 
-// Stitch progress: B1..B14 map to 1..14 of 14 (B8/B9 share step 8);
+// Stitch progress: B1..B14 map to 1..14 of 14 (B8 target+timeframe is
+// step 8; Stitch B9 is that screen's unsafe guardrail state, not a step);
 // B15/B17/B18 have no progress header in the designs.
 const PROGRESS_STEP: Partial<Record<OnboardingStepId, number>> = {
   B1: 1,
@@ -111,7 +111,6 @@ const PROGRESS_STEP: Partial<Record<OnboardingStepId, number>> = {
   B6: 6,
   B7: 7,
   B8: 8,
-  B9: 8,
   B10: 9,
   B11: 10,
   B12: 11,
@@ -668,10 +667,10 @@ function StepBodyPart2(props: StepProps) {
         </>
       );
     }
-    case 'B8':
-    case 'B9': {
-      // Stitch B8 (target + timeframe + summary) and B9 (same screen, unsafe
-      // guardrail state) map to our B8 target step and B9 pace step.
+    case 'B8': {
+      // Single "Set your target" step: Stitch B8 (target + timeframe +
+      // summary), with B9's unsafe guardrail card shown inline below when
+      // the chosen timeframe is unsafe. Safe pace → straight to B10.
       if (
         goal === 'maintain' ||
         goal === 'lean_muscle' ||
@@ -792,55 +791,53 @@ function StepBodyPart2(props: StepProps) {
               minusLabel="Decrease target weight"
               plusLabel="Increase target weight"
             />
-            {stepId === 'B8' ? (
-              <View style={{ gap: 4 }}>
+            <View style={{ gap: 4 }}>
+              <View
+                style={{
+                  height: 12,
+                  borderRadius: 999,
+                  backgroundColor: sc.line,
+                  overflow: 'hidden',
+                }}
+              >
                 <View
                   style={{
-                    height: 12,
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: pct(healthy.minKg),
+                    right: `${100 - parseFloat(pct(healthy.maxKg))}%`,
+                    backgroundColor: sc.evergreenTint,
                     borderRadius: 999,
-                    backgroundColor: sc.line,
-                    overflow: 'hidden',
                   }}
-                >
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      bottom: 0,
-                      left: pct(healthy.minKg),
-                      right: `${100 - parseFloat(pct(healthy.maxKg))}%`,
-                      backgroundColor: sc.evergreenTint,
-                      borderRadius: 999,
-                    }}
-                  />
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -1,
-                      left: pct(target),
-                      marginLeft: -7,
-                      width: 14,
-                      height: 14,
-                      borderRadius: 999,
-                      backgroundColor: sc.evergreen,
-                      borderWidth: 2,
-                      borderColor: sc.surface,
-                    }}
-                  />
-                </View>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={t.caption}>
-                    {unit === 'kg' ? `${scaleMin} kg` : `${Math.round(kgToLb(scaleMin))} lb`}
-                  </Text>
-                  <Text style={[t.caption, { color: sc.evergreen, fontFamily: 'Inter_500Medium' }]}>
-                    Healthy range
-                  </Text>
-                  <Text style={t.caption}>
-                    {unit === 'kg' ? `${scaleMax} kg` : `${Math.round(kgToLb(scaleMax))} lb`}
-                  </Text>
-                </View>
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -1,
+                    left: pct(target),
+                    marginLeft: -7,
+                    width: 14,
+                    height: 14,
+                    borderRadius: 999,
+                    backgroundColor: sc.evergreen,
+                    borderWidth: 2,
+                    borderColor: sc.surface,
+                  }}
+                />
               </View>
-            ) : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={t.caption}>
+                  {unit === 'kg' ? `${scaleMin} kg` : `${Math.round(kgToLb(scaleMin))} lb`}
+                </Text>
+                <Text style={[t.caption, { color: sc.evergreen, fontFamily: 'Inter_500Medium' }]}>
+                  Healthy range
+                </Text>
+                <Text style={t.caption}>
+                  {unit === 'kg' ? `${scaleMax} kg` : `${Math.round(kgToLb(scaleMax))} lb`}
+                </Text>
+              </View>
+            </View>
           </SectionCard>
 
           <View style={{ gap: 8 }}>
@@ -2736,8 +2733,8 @@ function AccountStep(props: StepProps) {
       ) : null}
       {error ? <ErrorCard message={error} /> : null}
       <Text style={[t.caption, { textAlign: 'center' }]}>
-        Without an account your plan and logs stay only on this phone — no backup if you
-        lose it, and AI logging needs a free account. You can create one anytime in Profile.
+        Without an account your plan and logs stay only on this phone — no backup if you lose it,
+        and AI logging needs a free account. You can create one anytime in Profile.
       </Text>
       <Text style={[t.caption, { textAlign: 'center' }]}>
         NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
