@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GUEST_USER_ID,
+  accountStepVariant,
   aiRequiresAccount,
   guestMigrationMutations,
   resolveEntryGate,
@@ -19,9 +20,7 @@ const base = {
 
 describe('guest entry gate', () => {
   it('guest with a saved local plan goes to Today', () => {
-    expect(
-      resolveEntryGate({ ...base, guestMode: true, guestPlanComplete: true }),
-    ).toBe('today');
+    expect(resolveEntryGate({ ...base, guestMode: true, guestPlanComplete: true })).toBe('today');
   });
 
   it('guest mid-onboarding resumes onboarding', () => {
@@ -33,12 +32,12 @@ describe('guest entry gate', () => {
   });
 
   it('signed-in behaviour is unchanged', () => {
-    expect(
-      resolveEntryGate({ ...base, hasSession: true, accountPlanComplete: true }),
-    ).toBe('today');
-    expect(
-      resolveEntryGate({ ...base, hasSession: true, accountPlanComplete: false }),
-    ).toBe('onboarding');
+    expect(resolveEntryGate({ ...base, hasSession: true, accountPlanComplete: true })).toBe(
+      'today',
+    );
+    expect(resolveEntryGate({ ...base, hasSession: true, accountPlanComplete: false })).toBe(
+      'onboarding',
+    );
     expect(resolveEntryGate({ ...base, hasSession: true })).toBe('loading');
     expect(
       resolveEntryGate({
@@ -63,6 +62,25 @@ describe('guest cloud rules', () => {
     expect(aiRequiresAccount({ guestMode: true, hasSession: false })).toBe(true);
     expect(aiRequiresAccount({ guestMode: false, hasSession: false })).toBe(true);
     expect(aiRequiresAccount({ guestMode: false, hasSession: true })).toBe(false);
+  });
+
+  it('B17 variant: welcome guest gets two-button choice, others full options', () => {
+    // Chose "Continue without an account" on Welcome, still onboarding.
+    expect(
+      accountStepVariant({ guestMode: true, hasSession: false, guestPlanComplete: false }),
+    ).toBe('guest_choice');
+    // Normal flow (never chose guest).
+    expect(
+      accountStepVariant({ guestMode: false, hasSession: false, guestPlanComplete: false }),
+    ).toBe('full');
+    // Completed guest explicitly creating an account from Profile.
+    expect(
+      accountStepVariant({ guestMode: true, hasSession: false, guestPlanComplete: true }),
+    ).toBe('full');
+    // Signed in.
+    expect(
+      accountStepVariant({ guestMode: true, hasSession: true, guestPlanComplete: false }),
+    ).toBe('full');
   });
 
   it('guest choice routing: welcome starts questions, B17 skips to reminders', () => {
@@ -105,8 +123,6 @@ describe('guest migration mutations', () => {
   });
 
   it('empty guest data migrates nothing', () => {
-    expect(
-      guestMigrationMutations({ days: {}, weighIns: {}, favourites: [] }),
-    ).toEqual([]);
+    expect(guestMigrationMutations({ days: {}, weighIns: {}, favourites: [] })).toEqual([]);
   });
 });

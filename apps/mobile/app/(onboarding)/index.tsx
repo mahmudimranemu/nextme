@@ -2,6 +2,7 @@ import { palette } from '../../src/lib/theme';
 import {
   HAIR_STYLES,
   ONBOARDING_STEPS,
+  accountStepVariant,
   avatarBaseForSex,
   bmiBand,
   bmr,
@@ -29,6 +30,7 @@ import {
   type HealthFlag,
   type OnboardingDraft,
   type OnboardingStepId,
+  type AccountStepVariant,
   type SexForCalc,
 } from '@nextme/domain';
 import { Disclaimer, MacroBar, PrimaryButton, SecondaryButton } from '@nextme/ui';
@@ -125,8 +127,17 @@ const PROGRESS_STEP: Partial<Record<OnboardingStepId, number>> = {
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const { draft, update, goToStep, markCompleted, guestMode, setGuestMode, markGuestCompleted } =
-    useOnboardingStore();
+  const {
+    draft,
+    update,
+    goToStep,
+    markCompleted,
+    guestMode,
+    guestDraft,
+    completedPlan,
+    setGuestMode,
+    markGuestCompleted,
+  } = useOnboardingStore();
   const { session } = useSession();
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [saving, setSaving] = useState(false);
@@ -235,6 +246,15 @@ export default function OnboardingScreen() {
     );
   }
 
+  // B17 variant: welcome guests still onboarding get the two-button choice
+  // (Imran, 15 Dec 2026); everyone else gets the full account options.
+  const b17Variant = accountStepVariant({
+    guestMode,
+    hasSession: !!session,
+    guestPlanComplete: !!(guestDraft && completedPlan),
+  });
+  const guestChoiceB17 = stepId === 'B17' && b17Variant === 'guest_choice';
+
   const ctaLabel =
     stepId === 'B7'
       ? 'Set my target'
@@ -257,13 +277,20 @@ export default function OnboardingScreen() {
       progressStep={PROGRESS_STEP[stepId]}
       hideProgress={stepId === 'B15' || stepId === 'B17' || stepId === 'B18'}
       title={
-        stepId === 'B16' && draft.displayName.trim()
-          ? `Your plan is ready, ${draft.displayName.trim().split(' ')[0]}`
-          : TITLES[stepId].title
+        guestChoiceB17
+          ? 'Your future starts today.'
+          : stepId === 'B16' && draft.displayName.trim()
+            ? `Your plan is ready, ${draft.displayName.trim().split(' ')[0]}`
+            : TITLES[stepId].title
       }
-      subtitle={TITLES[stepId].subtitle}
+      subtitle={
+        guestChoiceB17
+          ? 'Build your future day by day — with or without an account.'
+          : TITLES[stepId].subtitle
+      }
       titleRight={stepId === 'B3' ? <UnitToggle draft={draft} update={update} /> : undefined}
       ctaLabel={ctaLabel}
+      hideCta={stepId === 'B17' && !session}
       ctaDisabled={saving || (stepId === 'B17' && !session)}
       onCta={stepId === 'B18' ? () => void finishOnboarding() : goNext}
       onBack={stepId === 'B15' || stepId === 'B18' ? undefined : goBack}
@@ -296,6 +323,7 @@ export default function OnboardingScreen() {
         setAuthMode={setAuthMode}
         sessionEmail={session?.user.email ?? null}
         guestMode={guestMode}
+        accountVariant={b17Variant}
         onContinueAsGuest={() => {
           setGuestMode(true);
           goToStep('B18');
@@ -343,6 +371,7 @@ interface StepProps {
   onSignedIn: (userId: string) => Promise<void>;
   onContinueAsGuest: () => void;
   guestMode: boolean;
+  accountVariant: AccountStepVariant;
   saveError: string | null;
 }
 
@@ -2545,8 +2574,8 @@ function FutureBodyStep(props: {
           {goalWithinHeadline(daysUntil(today, plan.goalDate))}
         </Text>
         <Text style={[t.caption, { textAlign: 'center' }]}>
-          Build your future day by day. A motivational projection based on your data. Real
-          results vary.
+          Build your future day by day. A motivational projection based on your data. Real results
+          vary.
         </Text>
       </View>
     </>
@@ -2663,6 +2692,22 @@ function AccountStep(props: StepProps) {
   );
   const comingSoon = (provider: string) =>
     setError(`${provider} sign-in is coming soon — please continue with email for now.`);
+  // Welcome guests still onboarding: only two choices (Imran, 15 Dec 2026).
+  const guestChoice = props.accountVariant === 'guest_choice';
+  const accountBenefits: { icon: IconName; text: string }[] = [
+    {
+      icon: 'cloud-upload-outline',
+      text: 'Back up your plan online — never lose your progress, even if you change phones',
+    },
+    {
+      icon: 'auto-fix',
+      text: 'Unlock AI food + menu logging — snap a photo, we estimate the calories',
+    },
+    {
+      icon: 'sync',
+      text: 'Your streak, weigh-ins and future body stay safe and in sync',
+    },
+  ];
 
   return (
     <>
@@ -2678,52 +2723,109 @@ function AccountStep(props: StepProps) {
             <Text style={t.caption}>Your personalised plan</Text>
             <Text style={t.title}>
               {plan
-                ? `${plan.dailyKcal.toLocaleString()} kcal · Goal ${formatDateShort(plan.goalDate)}`
+                ? `${plan.dailyKcal.toLocaleString()} kcal · ${daysUntil(props.today, plan.goalDate)} ${daysUntil(props.today, plan.goalDate) === 1 ? 'day' : 'days'} to go`
                 : 'Your plan is ready to save'}
             </Text>
           </View>
         </View>
       </SectionCard>
-      <View style={{ gap: 16 }}>
-        {socialButton(
-          'Continue with Apple',
-          sc.ink,
-          '#FFFFFF',
-          0,
-          sc.ink,
-          <Icon name="apple" size={20} color="#FFFFFF" />,
-          () => comingSoon('Apple'),
-        )}
-        {socialButton(
-          'Continue with Google',
-          sc.surface,
-          sc.ink,
-          1,
-          sc.line,
-          <Text style={[t.title, { color: sc.evergreen }]}>G</Text>,
-          () => comingSoon('Google'),
-        )}
-        {socialButton(
-          'Continue without an account',
-          'transparent',
-          sc.evergreen,
-          2,
-          sc.evergreen,
-          <Icon name="account-off-outline" size={20} color={sc.evergreen} />,
-          () => props.onContinueAsGuest(),
-        )}
-        {socialButton(
-          'Continue with email',
-          'transparent',
-          sc.evergreen,
-          2,
-          sc.evergreen,
-          <Icon name="email-outline" size={20} color={sc.evergreen} />,
-          () => setShowEmailForm(true),
-        )}
-      </View>
+      {guestChoice && !showEmailForm ? (
+        <View style={{ gap: 16 }}>
+          <PrimaryButton label="Start your journey" onPress={() => props.onContinueAsGuest()} />
+          <Text style={[t.caption, { textAlign: 'center', marginTop: -8 }]}>
+            No account — your plan stays on this phone. Next: gentle reminders, then Day 1.
+          </Text>
+          {socialButton(
+            'Create a free account',
+            'transparent',
+            sc.evergreen,
+            2,
+            sc.evergreen,
+            <Icon name="account-plus-outline" size={20} color={sc.evergreen} />,
+            () => {
+              setAuthMode('signup');
+              setShowEmailForm(true);
+            },
+          )}
+          <SectionCard gap={12}>
+            <Text style={t.title}>Why create a free account?</Text>
+            {accountBenefits.map((benefit) => (
+              <View
+                key={benefit.text}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    backgroundColor: evergreenSoft70,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={benefit.icon} size={20} color={sc.evergreen} />
+                </View>
+                <Text style={[t.body, { flex: 1 }]}>{benefit.text}</Text>
+              </View>
+            ))}
+          </SectionCard>
+        </View>
+      ) : !guestChoice ? (
+        <View style={{ gap: 16 }}>
+          {socialButton(
+            'Continue with Apple',
+            sc.ink,
+            '#FFFFFF',
+            0,
+            sc.ink,
+            <Icon name="apple" size={20} color="#FFFFFF" />,
+            () => comingSoon('Apple'),
+          )}
+          {socialButton(
+            'Continue with Google',
+            sc.surface,
+            sc.ink,
+            1,
+            sc.line,
+            <Text style={[t.title, { color: sc.evergreen }]}>G</Text>,
+            () => comingSoon('Google'),
+          )}
+          {socialButton(
+            'Continue without an account',
+            'transparent',
+            sc.evergreen,
+            2,
+            sc.evergreen,
+            <Icon name="account-off-outline" size={20} color={sc.evergreen} />,
+            () => props.onContinueAsGuest(),
+          )}
+          {socialButton(
+            'Continue with email',
+            'transparent',
+            sc.evergreen,
+            2,
+            sc.evergreen,
+            <Icon name="email-outline" size={20} color={sc.evergreen} />,
+            () => setShowEmailForm(true),
+          )}
+        </View>
+      ) : null}
       {showEmailForm || authMode === 'signin' ? (
         <>
+          {guestChoice ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back to options"
+              onPress={() => {
+                setShowEmailForm(false);
+                setAuthMode('signup');
+              }}
+              style={{ alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' }}
+            >
+              <Text style={[t.labelLg, { color: sc.evergreen }]}>← Back to options</Text>
+            </Pressable>
+          ) : null}
           <ChipWrap>
             <StitchChip
               label="Create account"
@@ -2794,10 +2896,12 @@ function AccountStep(props: StepProps) {
         </>
       ) : null}
       {error ? <ErrorCard message={error} /> : null}
-      <Text style={[t.caption, { textAlign: 'center' }]}>
-        Without an account your plan and logs stay only on this phone — no backup if you lose it,
-        and AI logging needs a free account. You can create one anytime in Profile.
-      </Text>
+      {guestChoice && !showEmailForm ? null : (
+        <Text style={[t.caption, { textAlign: 'center' }]}>
+          Without an account your plan and logs stay only on this phone — no backup if you lose it,
+          and AI logging needs a free account. You can create one anytime in Profile.
+        </Text>
+      )}
       <Text style={[t.caption, { textAlign: 'center' }]}>
         NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
       </Text>

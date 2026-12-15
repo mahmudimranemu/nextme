@@ -37,10 +37,7 @@ export function resolveEntryGate(input: EntryGateInput): EntryGate {
 }
 
 /** Cloud sync only ever runs for a real signed-in account, never guests. */
-export function shouldSyncToCloud(input: {
-  guestMode: boolean;
-  hasSession: boolean;
-}): boolean {
+export function shouldSyncToCloud(input: { guestMode: boolean; hasSession: boolean }): boolean {
   return input.hasSession && !input.guestMode;
 }
 
@@ -52,11 +49,27 @@ export function stepAfterGuestChoice(from: OnboardingStepId): OnboardingStepId {
   return from === 'B17' ? 'B18' : 'B1';
 }
 
-/** AI logging/menu scan run on per-user server quota, so they need an account. */
-export function aiRequiresAccount(input: {
+export type AccountStepVariant = 'guest_choice' | 'full';
+
+/**
+ * Which B17 account screen to show (Imran, 15 Dec 2026). A user who chose
+ * "Continue without an account" on Welcome and is still mid-onboarding gets
+ * the simple two-button choice ("Start your journey" / "Create a free
+ * account"). Everyone else — normal flow, signed-in, or a completed guest
+ * who explicitly tapped "Create account" in Profile — gets the full
+ * sign-up/sign-in options screen.
+ */
+export function accountStepVariant(input: {
   guestMode: boolean;
   hasSession: boolean;
-}): boolean {
+  /** Guest already finished onboarding and saved a local plan. */
+  guestPlanComplete: boolean;
+}): AccountStepVariant {
+  return input.guestMode && !input.hasSession && !input.guestPlanComplete ? 'guest_choice' : 'full';
+}
+
+/** AI logging/menu scan run on per-user server quota, so they need an account. */
+export function aiRequiresAccount(input: { guestMode: boolean; hasSession: boolean }): boolean {
   return !input.hasSession || input.guestMode;
 }
 

@@ -109,6 +109,8 @@ export function StitchScaffold(props: {
   children: React.ReactNode;
   ctaLabel: string;
   ctaDisabled?: boolean;
+  /** Hide the footer CTA entirely (B17 carries its own action buttons). */
+  hideCta?: boolean;
   onCta: () => void;
   onBack?: () => void;
   secondaryLabel?: string;
@@ -180,20 +182,22 @@ export function StitchScaffold(props: {
         </ScrollView>
 
         <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={props.ctaLabel}
-            accessibilityState={{ disabled: !!props.ctaDisabled }}
-            disabled={props.ctaDisabled}
-            onPress={props.onCta}
-            style={({ pressed }) => [
-              styles.cta,
-              props.ctaDisabled && styles.ctaDisabled,
-              pressed && !props.ctaDisabled && styles.ctaPressed,
-            ]}
-          >
-            <Text style={styles.ctaText}>{props.ctaLabel}</Text>
-          </Pressable>
+          {props.hideCta ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={props.ctaLabel}
+              accessibilityState={{ disabled: !!props.ctaDisabled }}
+              disabled={props.ctaDisabled}
+              onPress={props.onCta}
+              style={({ pressed }) => [
+                styles.cta,
+                props.ctaDisabled && styles.ctaDisabled,
+                pressed && !props.ctaDisabled && styles.ctaPressed,
+              ]}
+            >
+              <Text style={styles.ctaText}>{props.ctaLabel}</Text>
+            </Pressable>
+          )}
           {props.secondaryLabel ? (
             <Pressable
               accessibilityRole="button"
