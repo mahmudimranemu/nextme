@@ -1,5 +1,13 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, minTouchTarget, radius, screenPadding, typography } from '../tokens';
 
@@ -41,7 +49,9 @@ export function Chip(props: { label: string; selected?: boolean; onPress?: () =>
       onPress={props.onPress}
       style={[styles.chip, props.selected && styles.chipSelected]}
     >
-      <Text style={[styles.chipText, props.selected && styles.chipTextSelected]}>{props.label}</Text>
+      <Text style={[styles.chipText, props.selected && styles.chipTextSelected]}>
+        {props.label}
+      </Text>
     </Pressable>
   );
 }
@@ -61,8 +71,19 @@ export function CalorieRing(props: { eatenKcal: number; targetKcal: number; size
       accessibilityLabel={`${left} kilocalories left of ${props.targetKcal}`}
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={c.line} strokeWidth={stroke} fill="none" />
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={c.line}
+          strokeWidth={stroke}
+          fill="none"
+        />
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -91,7 +112,9 @@ export function MacroBar(props: { label: string; grams: number; targetG: number;
         </Text>
       </View>
       <View style={styles.barTrack}>
-        <View style={[styles.barFill, { width: `${fraction * 100}%`, backgroundColor: props.color }]} />
+        <View
+          style={[styles.barFill, { width: `${fraction * 100}%`, backgroundColor: props.color }]}
+        />
       </View>
     </View>
   );
@@ -104,11 +127,19 @@ export function WaterGlassRow(props: { filled: number; total: number; onAdd?: ()
         {Array.from({ length: props.total }, (_, i) => (
           <View
             key={i}
-            style={[styles.glass, i < props.filled && { backgroundColor: c.water, borderColor: c.water }]}
+            style={[
+              styles.glass,
+              i < props.filled && { backgroundColor: c.water, borderColor: c.water },
+            ]}
           />
         ))}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Add a glass of water" onPress={props.onAdd} style={styles.addButton}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add a glass of water"
+        onPress={props.onAdd}
+        style={styles.addButton}
+      >
         <Text style={styles.addButtonText}>+1 glass</Text>
       </Pressable>
     </View>
@@ -146,26 +177,64 @@ export function OnboardingScaffold(props: {
   step: number;
   totalSteps: number;
   title: string;
+  subtitle?: string;
   children: React.ReactNode;
   ctaLabel: string;
+  ctaDisabled?: boolean;
   onCta?: () => void;
   onBack?: () => void;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   const progress = Math.min(1, props.step / Math.max(1, props.totalSteps));
   return (
-    <View style={styles.scaffold}>
-      <View style={styles.progressTrack}>
+    <KeyboardAvoidingView
+      style={styles.scaffold}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View
+        accessible
+        accessibilityLabel={`Step ${props.step} of ${props.totalSteps}`}
+        style={styles.progressTrack}
+      >
         <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
       </View>
       {props.onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={props.onBack} style={{ minHeight: minTouchTarget, justifyContent: 'center' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={props.onBack}
+          style={{ minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
           <Text style={[typography.bodyMedium, { color: c.evergreen }]}>← Back</Text>
         </Pressable>
       ) : null}
       <Text style={typography.h1}>{props.title}</Text>
-      <View style={{ flex: 1, marginTop: 16 }}>{props.children}</View>
-      <PrimaryButton label={props.ctaLabel} onPress={props.onCta} />
-    </View>
+      {props.subtitle ? (
+        <Text style={[typography.body, { color: c.slate }]}>{props.subtitle}</Text>
+      ) : null}
+      <ScrollView
+        style={{ flex: 1, marginTop: 8 }}
+        contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {props.children}
+      </ScrollView>
+      <PrimaryButton label={props.ctaLabel} onPress={props.onCta} disabled={props.ctaDisabled} />
+      {props.secondaryLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={props.secondaryLabel}
+          onPress={props.onSecondary}
+          style={{ minHeight: minTouchTarget, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={[typography.bodyMedium, { color: c.evergreen }]}>
+            {props.secondaryLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -173,7 +242,9 @@ export function EmptyState(props: { title: string; message: string }) {
   return (
     <View style={[styles.card, { alignItems: 'center', gap: 8 }]}>
       <Text style={typography.h3}>{props.title}</Text>
-      <Text style={[typography.body, { color: c.slate, textAlign: 'center' }]}>{props.message}</Text>
+      <Text style={[typography.body, { color: c.slate, textAlign: 'center' }]}>
+        {props.message}
+      </Text>
     </View>
   );
 }
@@ -215,7 +286,7 @@ const styles = StyleSheet.create({
     borderColor: c.line,
     backgroundColor: c.surface,
     paddingHorizontal: 14,
-    minHeight: 40,
+    minHeight: minTouchTarget,
     justifyContent: 'center',
   },
   chipSelected: { backgroundColor: c.evergreenTint, borderColor: c.evergreen },
@@ -243,7 +314,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addButtonText: { ...typography.bodyMedium, color: c.evergreen },
-  scaffold: { flex: 1, backgroundColor: c.mist, padding: screenPadding, gap: 12 },
+  scaffold: { flex: 1, backgroundColor: c.mist, padding: screenPadding, paddingTop: 48, gap: 12 },
   progressTrack: { height: 6, borderRadius: 999, backgroundColor: c.line, overflow: 'hidden' },
   progressFill: { height: 6, backgroundColor: c.evergreen, borderRadius: 999 },
 });

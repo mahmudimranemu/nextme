@@ -3,9 +3,10 @@
 **Meet the next you.** A visual, motivational diet app: see your future
 body, know what to eat next, log it in one tap.
 
-- **Status:** Milestones **M0 (foundations)** and **M1 (domain core)** done.
-  Screens are placeholders labelled with Stitch IDs (A1–J3); real screens
-  arrive milestone by milestone (spec §18).
+- **Status:** **M0, M1 and M2 (onboarding A1–B18)** done. New users get the
+  full onboarding flow, create a Supabase account, and their profile + plan
+  are saved; Today shows the saved plan. Remaining tab screens are still
+  placeholders labelled with Stitch IDs until their milestones (spec §18).
 - **Spec:** [`docs/NextMe-Developer-Spec.md`](docs/NextMe-Developer-Spec.md)
   is the source of truth. Designs: Stitch project "NextMe Fitness App UI".
 - **Platform:** React Native + Expo (TypeScript). Android v1.0, iOS-ready code.
@@ -45,7 +46,7 @@ npm install -g pnpm
 # 3. Install everything
 pnpm install
 
-# 4. Check the brain works (23 tests, should all pass)
+# 4. Check the brain works (35 tests, should all pass)
 pnpm --filter @nextme/domain test
 
 # 5. Start the app, then scan the QR code with Expo Go on your phone
@@ -62,8 +63,8 @@ pnpm lint         # lint
 
 ## Set up your free Supabase project (do this once)
 
-The app runs without Supabase for now (placeholder screens), but M2+
-(onboarding, accounts, logging) needs it.
+Onboarding answers work without Supabase, but creating an account and
+saving the plan (end of onboarding) needs it.
 
 1. Go to **supabase.com** → sign up (free) → **New project**.
 2. Name it **`nextme-dev`**, choose a strong database password (save it in
@@ -98,13 +99,13 @@ because every table has Row-Level Security (users can only see their own data).
 
 ## Accounts you'll need later (not yet)
 
-| Account | When | Why |
-|---|---|---|
-| Supabase (free) | Now | Backend |
-| Expo / EAS (free) | M0–M2 | Builds for Android |
-| RevenueCat (free tier) | M7 | Subscriptions without building billing |
+| Account                            | When           | Why                                                                         |
+| ---------------------------------- | -------------- | --------------------------------------------------------------------------- |
+| Supabase (free)                    | Now            | Backend                                                                     |
+| Expo / EAS (free)                  | M0–M2          | Builds for Android                                                          |
+| RevenueCat (free tier)             | M7             | Subscriptions without building billing                                      |
 | Google Play Console ($25 one-time) | Before release | Publishing; organisation account avoids the closed-test wait (spec §17/§19) |
-| GitHub | Now | So code can move between your desktop and your agents |
+| GitHub                             | Now            | So code can move between your desktop and your agents                       |
 
 ## Decisions still open (spec §19)
 

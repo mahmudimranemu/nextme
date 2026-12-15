@@ -7,3 +7,4 @@ export * from './projection.js';
 export * from './menuRanking.js';
 export * from './gating.js';
 export * from './schemas/schemas.js';
+export * from './onboarding.js';
