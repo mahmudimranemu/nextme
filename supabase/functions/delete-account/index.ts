@@ -1,9 +1,12 @@
-// Account deletion (spec §14.1) — STUB (M0 scaffold). No real AI keys/calls yet.
-// TODO: Delete storage files, all user rows, auth user, RevenueCat customer. Auth required.
-// Backend: Supabase Edge Function (Deno). Service-role key stays server-side.
-Deno.serve(async (_req: Request) => {
-  return new Response(
-    JSON.stringify({ error: 'NOT_IMPLEMENTED', fn: 'delete-account' }),
-    { status: 501, headers: { 'Content-Type': 'application/json' } },
-  );
+// I4 delete account (spec §13): deletes the auth user; every user table
+// cascades via ON DELETE CASCADE. Irreversible — app confirms twice.
+import { corsHeaders, json, requireUser, serviceClient } from '../_shared/ai.ts';
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const userId = await requireUser(req);
+  if (!userId) return json({ error: 'UNAUTHORIZED' }, 401);
+  const { error } = await serviceClient().auth.admin.deleteUser(userId);
+  if (error) return json({ error: 'DELETE_FAILED' }, 500);
+  return json({ ok: true });
 });

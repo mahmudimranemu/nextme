@@ -1,12 +1,41 @@
-import { colors } from '@nextme/ui';
+import { palette } from '../../src/lib/theme';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Text, type ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
+import { Icon, type IconName } from '../../src/features/onboarding/stitch';
 
-function tabIcon(label: string) {
+const c = palette;
+
+function tabIcon(name: IconName) {
   return function TabIcon({ color }: { color: ColorValue }) {
-    return <Text style={{ color, fontSize: 11, fontWeight: '600' }}>{label}</Text>;
+    return <Icon name={name} size={22} color={color as string} />;
   };
+}
+
+// Stitch 5-tab bar: Vision is a raised evergreen circle in the centre.
+function VisionIcon() {
+  return (
+    <View
+      style={{
+        width: 48,
+        height: 48,
+        borderRadius: 999,
+        backgroundColor: c.evergreen,
+        borderWidth: 4,
+        borderColor: c.mist,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: -20,
+        shadowColor: c.ink,
+        shadowOpacity: 0.15,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 4,
+      }}
+    >
+      <Icon name="human-handsup" size={24} color="#FFFFFF" />
+    </View>
+  );
 }
 
 export default function TabsLayout() {
@@ -14,15 +43,32 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.light.evergreen,
-        tabBarInactiveTintColor: colors.light.slate,
+        tabBarActiveTintColor: c.evergreen,
+        tabBarInactiveTintColor: c.slate,
+        tabBarStyle: {
+          backgroundColor: c.surface,
+          borderTopColor: c.line,
+          height: 68,
+          paddingTop: 6,
+          paddingBottom: 8,
+        },
+        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 12 },
       }}
     >
-      <Tabs.Screen name="today" options={{ title: 'Today', tabBarIcon: tabIcon('Today') }} />
-      <Tabs.Screen name="recipes" options={{ title: 'Recipes', tabBarIcon: tabIcon('Recipes') }} />
-      <Tabs.Screen name="vision" options={{ title: 'Vision', tabBarIcon: tabIcon('Vision') }} />
-      <Tabs.Screen name="progress" options={{ title: 'Progress', tabBarIcon: tabIcon('Progress') }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('Profile') }} />
+      <Tabs.Screen name="today" options={{ title: 'Today', tabBarIcon: tabIcon('home') }} />
+      <Tabs.Screen
+        name="recipes"
+        options={{ title: 'Recipes', tabBarIcon: tabIcon('book-open-variant') }}
+      />
+      <Tabs.Screen name="vision" options={{ title: 'Vision', tabBarIcon: VisionIcon }} />
+      <Tabs.Screen
+        name="progress"
+        options={{ title: 'Progress', tabBarIcon: tabIcon('chart-line') }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{ title: 'Profile', tabBarIcon: tabIcon('account') }}
+      />
     </Tabs>
   );
 }

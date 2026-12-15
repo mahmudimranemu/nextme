@@ -3,10 +3,11 @@
 **Meet the next you.** A visual, motivational diet app: see your future
 body, know what to eat next, log it in one tap.
 
-- **Status:** **M0, M1 and M2 (onboarding A1–B18)** done. New users get the
-  full onboarding flow, create a Supabase account, and their profile + plan
-  are saved; Today shows the saved plan. Remaining tab screens are still
-  placeholders labelled with Stitch IDs until their milestones (spec §18).
+- **Status:** **M0–M10 done** (onboarding A1–B18; Today/water/weigh-in/
+  reminders C1–C6, D6–D8, I2, J3, offline-first; AI text/photo logging
+  D1–D5 + J2 and menu scan E1–E3 via Edge Functions, needs `AI_API_KEY` secret to go live).
+  All milestones M0–M10 built (spec §18); launch blockers remain. Blockers needing
+  Imran: [`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md).
 - **Spec:** [`docs/NextMe-Developer-Spec.md`](docs/NextMe-Developer-Spec.md)
   is the source of truth. Designs: Stitch project "NextMe Fitness App UI".
 - **Platform:** React Native + Expo (TypeScript). Android v1.0, iOS-ready code.

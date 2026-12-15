@@ -1,0 +1,21 @@
+# Open decisions & blockers — needs Imran
+
+Running register. Code degrades gracefully around every item below;
+nothing here blocks local testing.
+
+| # | Item | Needed from Imran | Blocks | Status |
+|---|---|---|---|---|
+| 1 | AI provider key (Gemini/OpenAI) for text/photo/menu analysis | Create key, add as Supabase Edge Function secret `AI_API_KEY` (never in app/chat) | M4/M5 live AI | Not yet — functions return J2 "not configured" state |
+| 2 | RevenueCat account + Play Console app + subscription products | Create accounts, products `nextme_premium_monthly/yearly`, put RevenueCat public SDK key in `.env` | M7 live billing | Not yet — stub/preview mode |
+| 3 | Google Play developer account (personal vs organisation) | Decide + register; affects closed-testing requirement | Release | Open |
+| 4 | Android package name | Confirm `com.nextme.app` placeholder before first Play upload (cannot change after) | Release | Placeholder in app.config.ts |
+| 5 | NextMe name trademark/store check | Search Play/App Store + trademark; existing iPhone "NextMe" app known | Public launch | Working name only |
+| 6 | 3D avatar GLB assets (morph targets) | Commission/produce GLBs per spec §9 | M6 real 3D | 2D renderer interface built |
+| 7 | Recipe catalogue dietitian review | Registered dietitian reviews seed recipes/nutrition | M8 launch quality | Seed = rounded estimates, marked pending |
+| 8 | Suggested-meal seed nutrition (M3) | Same dietitian review | M3 accuracy | Rounded estimates from Stitch designs |
+| 9 | Development build (EAS) vs Expo Go | EAS account + first dev build; needed for notifications/camera/billing native behaviour | Device testing fidelity | Expo Go works with caveats |
+| 10 | Supabase production project + Pro plan | Create `nextme-prod`, upgrade before launch (free pauses ~1 week idle, no backups) | Launch | Dev project only |
+| 11 | Privacy policy / terms counsel review | Lawyer review of docs/legal drafts | Launch | Drafts in repo |
+| 12 | Support resources per country (ED safeguards) | Confirm helplines list | Launch | Placeholder copy |
+| 13 | Logo final pick + app icon set | Choose Mirror/N Path/Transform/Leaf Body | Store listing | Not picked |
+| 14 | Confirm-email setting | Turn back ON before launch if disabled for testing | Launch | Testing convenience |

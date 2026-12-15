@@ -1,4 +1,4 @@
-import type { Plan, ProfileRow } from '@nextme/domain';
+import type { Plan, ProfileRow, StreakState } from '@nextme/domain';
 import { requireSupabase, supabase } from './supabaseClient';
 
 // Supabase implementation of the profile repository (spec §4.3).
@@ -6,9 +6,13 @@ import { requireSupabase, supabase } from './supabaseClient';
 
 export interface SavedProfile {
   displayName: string | null;
+  timeZone: string;
+  units: { weight: 'kg' | 'lb'; height: 'cm' | 'ftin'; water: 'ml' | 'oz' };
   profile: Record<string, unknown>;
   plan: Plan | null;
   avatar: Record<string, unknown> | null;
+  streak: StreakState;
+  consents: Record<string, unknown>;
   notificationPrefs: Record<string, unknown>;
 }
 
@@ -16,16 +20,20 @@ export async function fetchSavedProfile(userId: string): Promise<SavedProfile | 
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('profiles')
-    .select('display_name, profile, plan, avatar, notification_prefs')
+    .select('display_name, time_zone, units, profile, plan, avatar, streak, consents, notification_prefs')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
   return {
     displayName: (data.display_name as string | null) ?? null,
+    timeZone: (data.time_zone as string) ?? 'UTC',
+    units: (data.units as SavedProfile['units']) ?? { weight: 'kg', height: 'cm', water: 'ml' },
     profile: (data.profile as Record<string, unknown>) ?? {},
     plan: (data.plan as Plan | null) ?? null,
     avatar: (data.avatar as Record<string, unknown> | null) ?? null,
+    streak: (data.streak as StreakState) ?? { current: 0, best: 0, lastLoggedDate: null },
+    consents: (data.consents as Record<string, unknown>) ?? {},
     notificationPrefs: (data.notification_prefs as Record<string, unknown>) ?? {},
   };
 }

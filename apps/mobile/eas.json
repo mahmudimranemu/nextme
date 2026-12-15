@@ -1,1 +1,40 @@
-{"build":{"development":{"developmentClient":true,"distribution":"internal","env":{"APP_VARIANT":"dev"}},"preview":{"distribution":"internal","env":{"APP_VARIANT":"dev"}},"production":{"autoIncrement":true,"env":{"APP_VARIANT":"prod"}}},"cli":{"version":">= 12.0.0"},"submit":{"production":{}}}
+{
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "dev"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "dev"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "prod"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  },
+  "cli": {
+    "version": ">= 12.0.0"
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
+  }
+}

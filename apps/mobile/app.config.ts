@@ -11,7 +11,25 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  plugins: ['expo-router', 'expo-font'],
+  plugins: [
+      'expo-router',
+      'expo-font',
+      'expo-notifications',
+      [
+        'expo-camera',
+        {
+          cameraPermission:
+            'NextMe uses the camera to estimate calories from food and menu photos. Photos are analysed and deleted, never stored.',
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          photosPermission:
+            'NextMe lets you pick a food or menu photo to estimate calories. Photos are analysed and deleted, never stored.',
+        },
+      ],
+    ],
   android: {
     package: variant === 'prod' ? 'com.nextme.app' : 'com.nextme.app.dev',
     // Edge-to-edge is always on in current Expo/Android (spec §2); use safe-area insets.

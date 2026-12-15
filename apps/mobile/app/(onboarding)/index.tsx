@@ -1,6 +1,6 @@
+import { palette } from '../../src/lib/theme';
 import {
   ONBOARDING_STEPS,
-  bmi as bmiOf,
   bmiBand,
   bmr,
   cmToFtIn,
@@ -9,18 +9,13 @@ import {
   draftToProfileRow,
   effectiveGoalType,
   firstIncompleteStep,
-  ftInToCm,
   healthyRangeKg,
   isPregnant,
   kgToLb,
-  lbToKg,
   localDateString,
   loseBlockedUnderweight,
   paceOptions,
-  planWeeks,
-  project,
   suggestedTargetKg,
-  tdee,
   tdeeDisplay,
   validateStep,
   type ActivityLevel,
@@ -32,40 +27,43 @@ import {
   type OnboardingStepId,
   type SexForCalc,
 } from '@nextme/domain';
-import {
-  Chip,
-  Disclaimer,
-  MacroBar,
-  OnboardingScaffold,
-  PrimaryButton,
-  SecondaryButton,
-  WaterGlassRow,
-  colors,
-  typography,
-} from '@nextme/ui';
+import { Disclaimer, MacroBar, PrimaryButton, SecondaryButton } from '@nextme/ui';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, PanResponder, Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { hasCompletedProfile, saveProfileRow } from '../../src/data/profileRepository';
 import { isSupabaseConfigured, supabase } from '../../src/data/supabaseClient';
 import { useSession } from '../../src/features/auth/useSession';
+import { formatWeight, shiftTime } from '../../src/features/onboarding/components';
+import { SplashScreen } from '../../src/features/onboarding/SplashScreen';
 import {
-  ErrorBox,
-  InfoBox,
-  NumberField,
-  OptionCard,
-  Silhouette,
-  StatCard,
-  StepperRow,
-  ToggleRow,
-  formatDateLong,
-  formatWeight,
-  shiftTime,
-  skinToneColor,
-} from '../../src/features/onboarding/components';
+  BigStepper,
+  CheckboxRow,
+  ChipWrap,
+  ErrorCard,
+  Icon,
+  InfoCard,
+  SectionCard,
+  StitchChip,
+  StitchInput,
+  StitchOptionCard,
+  StitchScaffold,
+  StitchSlider,
+  StitchToggleRow,
+  c as sc,
+  evergreenSoft70,
+  onEvergreenSoft,
+  t,
+  type IconName,
+} from '../../src/features/onboarding/stitch';
 import { useOnboardingStore } from '../../src/features/onboarding/store';
+import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
+import goalImage from '../../assets/welcome-goal.png';
+import nowImage from '../../assets/welcome-now.png';
+import paywallImage from '../../assets/paywall-avatar.png';
 
-const c = colors.light;
+const c = palette;
 
 // Paywall UI stub (M2). Final prices MUST come from Google Play / RevenueCat
 // in M7 (spec §10.1) — these placeholders only show the layout.
@@ -75,44 +73,46 @@ const PAYWALL_STUB = {
 } as const;
 
 const TITLES: Record<OnboardingStepId, { title: string; subtitle?: string }> = {
-  A1: {
-    title: 'Meet the next you',
-    subtitle: 'See your future body, know what to eat next, log it in one tap.',
-  },
-  A2: { title: 'How NextMe works' },
-  B1: { title: 'What is your goal?', subtitle: 'You can change this later.' },
-  B2: { title: 'About you', subtitle: 'Used only to estimate your energy needs.' },
-  B3: { title: 'Height & weight' },
-  B4: { title: 'How active is your week?' },
-  B5: {
-    title: 'Food preferences',
-    subtitle: 'All optional — we use these to filter meals and recipes.',
-  },
-  B6: {
-    title: 'Health notes',
-    subtitle: 'Optional, and private. This helps us keep your plan safe.',
-  },
-  B7: { title: 'Where you are today' },
-  B8: { title: 'Your target weight' },
-  B9: { title: 'Choose your pace', subtitle: 'Steady beats fast — and it lasts.' },
-  B10: { title: 'Eating style', subtitle: 'No banned foods. This just sets your daily balance.' },
-  B11: { title: 'Your day', subtitle: 'Meal and water reminders follow this rhythm.' },
-  B12: { title: 'Our promises' },
-  B13: {
-    title: 'Build your avatar',
-    subtitle: 'A simple stand-in for now — the 3D version arrives in a later update.',
-  },
-  B14: {
-    title: 'Your future body',
-    subtitle: 'A motivational visualisation, not a prediction or guarantee.',
-  },
-  B15: { title: 'NextMe Premium' },
+  A1: { title: 'NextMe' },
+  A2: { title: "See who you're becoming." },
+  B1: { title: "What's your goal?" },
+  B2: { title: 'A little about you', subtitle: 'We use this to calculate your calorie needs.' },
+  B3: { title: 'Your height and weight' },
+  B4: { title: 'How active is your normal day?' },
+  B5: { title: 'How do you eat?' },
+  B6: { title: 'Anything we should know? (optional)' },
+  B7: { title: 'Your body status' },
+  B8: { title: 'Set your target' },
+  B9: { title: 'Set your target' },
+  B10: { title: 'Choose your eating style' },
+  B11: { title: 'Plan around your day' },
+  B12: { title: 'Before we build your future you' },
+  B13: { title: 'Create your future you' },
+  B14: { title: 'Meet your future you' },
+  B15: { title: 'Unlock your full journey' },
   B16: { title: 'Your plan is ready' },
-  B17: {
-    title: 'Save your plan',
-    subtitle: 'Create an account so your plan is safe on any phone.',
-  },
-  B18: { title: 'Gentle reminders', subtitle: 'Only helpful nudges. No guilt trips, ever.' },
+  B17: { title: 'Save your plan so you never lose your progress.' },
+  B18: { title: 'Gentle reminders, never spam' },
+};
+
+// Stitch progress: B1..B14 map to 1..14 of 14 (B8/B9 share step 8);
+// B15/B17/B18 have no progress header in the designs.
+const PROGRESS_STEP: Partial<Record<OnboardingStepId, number>> = {
+  B1: 1,
+  B2: 2,
+  B3: 3,
+  B4: 4,
+  B5: 5,
+  B6: 6,
+  B7: 7,
+  B8: 8,
+  B9: 8,
+  B10: 9,
+  B11: 10,
+  B12: 11,
+  B13: 12,
+  B14: 13,
+  B16: 14,
 };
 
 export default function OnboardingScreen() {
@@ -154,7 +154,7 @@ export default function OnboardingScreen() {
     if (prev) goToStep(prev);
   };
 
-  const finishOnboarding = async () => {
+  const finishOnboarding = async (draftOverride?: OnboardingDraft) => {
     setSaveError(null);
     if (!isSupabaseConfigured || !supabase) {
       setSaveError(
@@ -172,7 +172,7 @@ export default function OnboardingScreen() {
     }
     setSaving(true);
     try {
-      const row = draftToProfileRow(draft, planResult.plan, {
+      const row = draftToProfileRow(draftOverride ?? draft, planResult.plan, {
         userId: session.user.id,
         timeZone,
         nowIso: new Date().toISOString(),
@@ -190,50 +190,72 @@ export default function OnboardingScreen() {
     }
   };
 
-  const cta =
-    stepId === 'A1'
-      ? { label: 'Get started', onPress: goNext }
-      : stepId === 'B15'
-        ? { label: 'Continue free', onPress: goNext }
-        : stepId === 'B18'
-          ? {
-              label: saving ? 'Saving…' : 'Save my plan & start',
-              onPress: () => void finishOnboarding(),
-            }
-          : stepId === 'B17'
-            ? { label: session ? 'Continue' : 'Continue below', onPress: goNext }
-            : { label: 'Continue', onPress: goNext };
+  // A1 splash and A2 welcome have their own full-screen Stitch layouts.
+  if (stepId === 'A1') {
+    return <SplashScreen onDone={goNext} />;
+  }
+  if (stepId === 'A2') {
+    return (
+      <WelcomeScreen
+        onStart={goNext}
+        onSignIn={() => {
+          setAuthMode('signin');
+          goToStep('B17');
+        }}
+      />
+    );
+  }
+
+  const ctaLabel =
+    stepId === 'B7'
+      ? 'Set my target'
+      : stepId === 'B12'
+        ? 'Sounds good'
+        : stepId === 'B13'
+          ? 'See my future body'
+          : stepId === 'B15'
+            ? 'Continue free'
+            : stepId === 'B16'
+              ? 'Start Day 1'
+              : stepId === 'B18'
+                ? saving
+                  ? 'Saving…'
+                  : 'Turn on reminders'
+                : 'Continue';
 
   return (
-    <OnboardingScaffold
-      step={stepIndex + 1}
-      totalSteps={ONBOARDING_STEPS.length}
-      title={TITLES[stepId].title}
+    <StitchScaffold
+      progressStep={PROGRESS_STEP[stepId]}
+      hideProgress={stepId === 'B15' || stepId === 'B17' || stepId === 'B18'}
+      title={
+        stepId === 'B16' && draft.displayName.trim()
+          ? `Your plan is ready, ${draft.displayName.trim().split(' ')[0]}`
+          : TITLES[stepId].title
+      }
       subtitle={TITLES[stepId].subtitle}
-      ctaLabel={cta.label}
+      titleRight={stepId === 'B3' ? <UnitToggle draft={draft} update={update} /> : undefined}
+      ctaLabel={ctaLabel}
       ctaDisabled={saving || (stepId === 'B17' && !session)}
-      onCta={cta.onPress}
-      onBack={stepIndex > 0 ? goBack : undefined}
-      secondaryLabel={
-        stepId === 'A1'
-          ? 'I already have an account'
-          : stepId === 'B15'
-            ? 'See Premium plans (coming soon)'
+      onCta={stepId === 'B18' ? () => void finishOnboarding() : goNext}
+      onBack={stepId === 'B15' || stepId === 'B18' ? undefined : goBack}
+      secondaryLabel={stepId === 'B6' ? 'Skip' : stepId === 'B18' ? 'Maybe later' : undefined}
+      onSecondary={
+        stepId === 'B6'
+          ? goNext
+          : stepId === 'B18'
+            ? () => {
+                const off = { meals: false, water: false, weighIn: false, streak: false };
+                update({ notificationPrefs: off });
+                void finishOnboarding({ ...draft, notificationPrefs: off });
+              }
             : undefined
       }
-      onSecondary={
-        stepId === 'A1'
-          ? () => {
-              setAuthMode('signin');
-              goToStep('B17');
-            }
-          : stepId === 'B15'
-            ? goNext
-            : undefined
+      footerNote={
+        stepId === 'B17' ? 'By continuing you agree to our Terms and Privacy Policy.' : undefined
       }
     >
       {showErrors && !validation.ok
-        ? validation.errors.map((e) => <ErrorBox key={e} message={e} />)
+        ? validation.errors.map((e) => <ErrorCard key={e} message={e} />)
         : null}
       <StepBody
         stepId={stepId}
@@ -258,7 +280,7 @@ export default function OnboardingScreen() {
         }}
         saveError={saveError}
       />
-    </OnboardingScaffold>
+    </StitchScaffold>
   );
 }
 
@@ -279,58 +301,41 @@ function StepBody(props: StepProps) {
   const { stepId, draft, update } = props;
   switch (stepId) {
     case 'A1':
-      return (
-        <>
-          <Silhouette avatar={draft.avatar} bmiValue={27} size={190} />
-          <InfoBox message="Other apps count your calories. NextMe shows you who you are becoming — and tells you what to eat next." />
-          <Text style={[typography.small, { color: c.slate }]}>
-            Takes about 2 minutes. Your health answers stay private and are never sold.
-          </Text>
-          {__DEV__ ? (
-            <Text style={[typography.caption, { color: c.slate }]}>
-              Dev: component gallery is at the /gallery route.
-            </Text>
-          ) : null}
-        </>
-      );
     case 'A2':
-      return (
-        <>
-          {[
-            ['1 · See', 'Preview the body you are working towards.'],
-            ['2 · Decide', 'Each day, NextMe suggests what to eat next within your budget.'],
-            ['3 · Tap', 'Log meals and water in one tap. No weighing everything.'],
-            ['4 · Win', 'Watch your vision get closer, week by week.'],
-          ].map(([title, body]) => (
-            <OptionCard key={title} title={title ?? ''} subtitle={body} />
-          ))}
-          <Disclaimer />
-        </>
-      );
+      return null; // full-screen Stitch layouts, handled above
     case 'B1': {
-      const goals: { value: GoalType; title: string; subtitle: string }[] = [
+      const goals: { value: GoalType; icon: IconName; title: string; subtitle: string }[] = [
         {
           value: 'lose',
+          icon: 'trending-down',
           title: 'Lose weight',
-          subtitle: 'A steady, safe pace — never a crash diet.',
+          subtitle: 'Feel lighter and more energetic',
         },
         {
           value: 'maintain',
-          title: 'Maintain weight',
-          subtitle: 'Stay where you are, with better daily rhythm.',
+          icon: 'scale-balance',
+          title: 'Maintain my weight',
+          subtitle: 'Stay where I am, eat better',
         },
-        { value: 'gain', title: 'Gain weight', subtitle: 'Build up gradually and healthily.' },
+        {
+          value: 'gain',
+          icon: 'trending-up',
+          title: 'Gain healthy weight',
+          subtitle: 'Build up steadily',
+        },
         {
           value: 'lean_muscle',
+          icon: 'weight-lifter',
           title: 'Build lean muscle',
-          subtitle: 'Same weight, more protein, stronger shape.',
+          subtitle: 'More strength, same weight',
         },
       ];
       return (
         <>
           {goals.map((g) => (
-            <OptionCard
+            <StitchOptionCard
               key={g.value}
+              icon={g.icon}
               title={g.title}
               subtitle={g.subtitle}
               selected={draft.goalType === g.value}
@@ -347,29 +352,33 @@ function StepBody(props: StepProps) {
     case 'B3':
       return <HeightWeightStep draft={draft} update={update} />;
     case 'B4': {
-      const levels: { value: ActivityLevel; title: string; subtitle: string }[] = [
+      const levels: { value: ActivityLevel; icon: IconName; title: string; subtitle: string }[] = [
         {
           value: 'sedentary',
+          icon: 'chair-rolling',
           title: 'Mostly sitting',
-          subtitle: 'Desk work, little planned exercise.',
+          subtitle: 'Desk job, little walking',
         },
         {
           value: 'light',
+          icon: 'walk',
           title: 'Lightly active',
-          subtitle: 'Walks or light exercise 1–3 days a week.',
+          subtitle: 'Some walking, standing work',
         },
+        { value: 'active', icon: 'run', title: 'Active', subtitle: 'On your feet most of the day' },
         {
-          value: 'active',
-          title: 'Active',
-          subtitle: 'Exercise 3–5 days a week, or a physical job.',
+          value: 'very_active',
+          icon: 'run-fast',
+          title: 'Very active',
+          subtitle: 'Physical job or daily training',
         },
-        { value: 'very_active', title: 'Very active', subtitle: 'Hard training 6–7 days a week.' },
       ];
       return (
         <>
           {levels.map((l) => (
-            <OptionCard
+            <StitchOptionCard
               key={l.value}
+              icon={l.icon}
               title={l.title}
               subtitle={l.subtitle}
               selected={draft.activity === l.value}
@@ -388,6 +397,67 @@ function StepBody(props: StepProps) {
   }
 }
 
+// ---------- Stitch display helpers ----------
+export function formatDateShort(yyyyMmDd: string): string {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  const date = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1));
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+export function formatTime12h(hhmm: string): string {
+  const [hRaw, mRaw] = hhmm.split(':').map(Number);
+  const h = hRaw ?? 0;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(mRaw ?? 0).padStart(2, '0')} ${suffix}`;
+}
+
+/** B7 BMI gauge — exact arc geometry from the Stitch export (viewBox 260×145). */
+function BmiGauge(props: { bmiValue: number; band: string }) {
+  // Needle angle: BMI 14 → 180°, 40 → 0° (linear across the semicircle).
+  const fraction = Math.min(1, Math.max(0, (props.bmiValue - 14) / 26));
+  const angle = Math.PI * (1 - fraction);
+  const needleX = 130 + 88 * Math.cos(angle);
+  const needleY = 125 - 88 * Math.sin(angle);
+  const active = (zone: string, color: string) =>
+    props.band === zone ? color : zone === 'healthy' ? '#D8F3EA' : color;
+  return (
+    <Svg width={280} height={156} viewBox="0 0 260 145">
+      <Path
+        d="M 25 125 A 105 105 0 0 1 65 44"
+        stroke="#E3F3FF"
+        strokeWidth={18}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Path
+        d="M 71 39 A 105 105 0 0 1 142 21"
+        stroke={active('healthy', '#2E9E6B')}
+        strokeWidth={18}
+        fill="none"
+      />
+      <Path d="M 148 22 A 105 105 0 0 1 206 53" stroke="#F2A93B" strokeWidth={18} fill="none" />
+      <Path
+        d="M 211 59 A 105 105 0 0 1 235 125"
+        stroke="#FFEEDD"
+        strokeWidth={18}
+        fill="none"
+        strokeLinecap="round"
+      />
+      <Line
+        x1={130}
+        y1={125}
+        x2={needleX}
+        y2={needleY}
+        stroke={sc.ink}
+        strokeWidth={4}
+        strokeLinecap="round"
+      />
+      <Circle cx={130} cy={125} r={7} fill={sc.ink} />
+    </Svg>
+  );
+}
+
 function StepBodyPart2(props: StepProps) {
   const { stepId, draft, update, today, planResult } = props;
   const goal = effectiveGoalType(draft);
@@ -403,7 +473,7 @@ function StepBodyPart2(props: StepProps) {
         !draft.activity ||
         draft.birthYear == null
       ) {
-        return <ErrorBox message="Finish the earlier steps so we can show your starting point." />;
+        return <ErrorCard message="Finish the earlier steps so we can show your starting point." />;
       }
       const healthy = healthyRangeKg(draft.heightCm);
       const age = new Date(`${today}T00:00:00Z`).getUTCFullYear() - draft.birthYear;
@@ -416,40 +486,117 @@ function StepBodyPart2(props: StepProps) {
         }),
         draft.activity,
       );
-      const bandLabel = {
-        underweight: 'Below the healthy range',
-        healthy: 'In the healthy range',
-        overweight: 'Above the healthy range',
-        obese: 'Well above the healthy range',
-      }[bmiBand(value)];
+      const band = bmiBand(value);
+      const bandMessage = {
+        underweight:
+          "You're currently below the healthy range. A steady plan can help you build up safely.",
+        healthy:
+          "You're currently in the healthy range. Let's keep it that way, with better daily rhythm.",
+        overweight:
+          "You're currently in the overweight range. The good news: a steady plan can change this in a few months.",
+        obese:
+          "You're currently well above the healthy range. The good news: a steady plan can change this, step by step.",
+      }[band];
+      const suggested = planResult?.ok ? planResult.plan.dailyKcal : null;
+      const infoRow = (label: string, rowValue: string, highlight = false) => (
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: highlight ? 'rgba(31,111,92,0.3)' : sc.line,
+            backgroundColor: highlight ? evergreenSoft70 : sc.surface,
+            paddingHorizontal: 20,
+            paddingVertical: 16,
+          }}
+        >
+          <Text style={highlight ? [t.labelLg, { color: onEvergreenSoft }] : t.bodySlate}>
+            {label}
+          </Text>
+          <Text
+            style={highlight ? [t.title, { color: sc.evergreen }] : [t.labelLg, { color: sc.ink }]}
+          >
+            {rowValue}
+          </Text>
+        </View>
+      );
       return (
         <>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <StatCard
-              label="BMI"
-              value={String(Math.round(value * 10) / 10)}
-              subtitle={bandLabel}
-            />
-            <StatCard
-              label="Healthy range for your height"
-              value={`${healthy.minKg}–${healthy.maxKg} kg`}
-              subtitle={`You are ${formatWeight(draft.weightKg, draft.weightUnit)} today`}
-            />
+          <SectionCard>
+            <View style={{ alignItems: 'center' }}>
+              <BmiGauge bmiValue={value} band={band} />
+              <View style={{ flexDirection: 'row', width: '100%', maxWidth: 280, marginTop: -8 }}>
+                {(
+                  [
+                    ['Under', 'underweight'],
+                    ['Healthy', 'healthy'],
+                    ['Over', 'overweight'],
+                    ['High', 'obese'],
+                  ] as const
+                ).map(([label, zone]) => (
+                  <Text
+                    key={label}
+                    style={[
+                      band === zone ? t.labelSm : t.caption,
+                      {
+                        flex: 1,
+                        textAlign: 'center',
+                        color:
+                          band === zone
+                            ? zone === 'healthy'
+                              ? sc.evergreen
+                              : '#8A5A00'
+                            : sc.slate,
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                ))}
+              </View>
+            </View>
+            <Text style={[t.displayNum, { textAlign: 'center' }]}>
+              BMI {Math.round(value * 10) / 10}
+            </Text>
+            <View
+              style={{
+                borderRadius: 12,
+                backgroundColor: band === 'healthy' ? evergreenSoft70 : '#FFF3DE',
+                padding: 16,
+              }}
+            >
+              <Text
+                style={[
+                  t.body,
+                  { textAlign: 'center', color: band === 'healthy' ? onEvergreenSoft : '#8A5A00' },
+                ]}
+              >
+                {bandMessage}
+              </Text>
+            </View>
+          </SectionCard>
+          <View style={{ gap: 8 }}>
+            {infoRow(
+              `Healthy weight for ${Math.round(draft.heightCm)} cm`,
+              `${healthy.minKg}–${healthy.maxKg} kg`,
+            )}
+            {infoRow('Calories to maintain', `≈ ${maintenance.toLocaleString()} kcal/day`)}
+            {suggested != null
+              ? infoRow('Suggested target', `${suggested.toLocaleString()} kcal/day`, true)
+              : null}
           </View>
-          <InfoBox
-            title="Your maintenance calories"
-            message={`About ${maintenance.toLocaleString()} kcal a day keeps your weight steady. Your plan will gently adjust from there.`}
-          />
           {isPregnant(draft) && draft.goalType === 'lose' ? (
-            <InfoBox
-              tone="lime"
+            <InfoCard
               title="We will keep you steady"
               message="During pregnancy or breastfeeding, NextMe builds a maintain plan instead of a weight-loss plan. Please also talk to your doctor or midwife about what is right for you."
             />
           ) : null}
           {loseBlockedUnderweight(draft) ? (
             <>
-              <ErrorBox message="Your BMI is below the healthy range, so a weight-loss goal is not available. That is a safety rule, not a judgement — maintain or gain are open to you." />
+              <ErrorCard message="Your BMI is below the healthy range, so a weight-loss goal is not available. That is a safety rule, not a judgement — maintain or gain are open to you." />
               <SecondaryButton
                 label="Switch to maintain"
                 onPress={() => update({ goalType: 'maintain', targetWeightKg: null })}
@@ -460,14 +607,25 @@ function StepBodyPart2(props: StepProps) {
               />
             </>
           ) : null}
-          <Text style={[typography.small, { color: c.slate }]}>
+          <Text
+            style={[
+              t.labelSm,
+              { color: sc.evergreen, textAlign: 'center', textDecorationLine: 'underline' },
+            ]}
+          >
+            How we calculate this
+          </Text>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
             BMI is a rough guide, not a verdict. It does not see muscle, bone or where you carry
             weight.
           </Text>
         </>
       );
     }
-    case 'B8': {
+    case 'B8':
+    case 'B9': {
+      // Stitch B8 (target + timeframe + summary) and B9 (same screen, unsafe
+      // guardrail state) map to our B8 target step and B9 pace step.
       if (
         goal === 'maintain' ||
         goal === 'lean_muscle' ||
@@ -475,127 +633,380 @@ function StepBodyPart2(props: StepProps) {
         draft.heightCm == null
       ) {
         return (
-          <InfoBox
+          <InfoCard
             title="Holding steady"
-            message={`Your target is your current weight (${draft.weightKg != null ? formatWeight(draft.weightKg, draft.weightUnit) : '—'}). We will focus on daily rhythm, protein and water instead.`}
+            message={`Your target is your current weight (${draft.weightKg != null ? formatWeight(draft.weightKg, draft.weightUnit) : '—'}). We will focus on daily rhythm, protein and water instead. No deadline pressure — consistency is the whole game.`}
           />
         );
       }
       const healthy = healthyRangeKg(draft.heightCm);
       const target = draft.targetWeightKg ?? suggestedTargetKg(draft) ?? draft.weightKg;
-      const stepKg = draft.weightUnit === 'lb' ? 0.5 : 0.5;
-      return (
-        <>
-          <StepperRow
-            label="Target weight"
-            valueLabel={formatWeight(target, draft.weightUnit)}
-            onMinus={() => update({ targetWeightKg: Math.round((target - stepKg) * 10) / 10 })}
-            onPlus={() => update({ targetWeightKg: Math.round((target + stepKg) * 10) / 10 })}
-          />
-          <Text style={[typography.body, { color: c.slate }]}>
-            From {formatWeight(draft.weightKg, draft.weightUnit)} today — a change of{' '}
-            {formatWeight(Math.abs(draft.weightKg - target), draft.weightUnit)}.
-          </Text>
-          {goal === 'lose' ? (
-            <InfoBox
-              message={`Targets below your healthy range (${healthy.minKg}–${healthy.maxKg} kg) are not selectable. Steady targets are the ones that stick.`}
-            />
-          ) : null}
-        </>
-      );
-    }
-    case 'B9': {
-      if (goal === 'maintain' || goal === 'lean_muscle') {
-        return (
-          <InfoBox
-            title="No pace needed"
-            message="Your plan holds your weight steady, so there is no deadline pressure. Consistency is the whole game."
-          />
-        );
-      }
-      const options = paceOptions(draft);
+      const unit = draft.weightUnit;
+      const targetDisplay =
+        unit === 'kg' ? String(Math.round(target)) : String(Math.round(kgToLb(target)));
+      const scaleMin = Math.floor((healthy.minKg - 7) / 10) * 10;
+      const scaleMax = Math.ceil((Math.max(draft.weightKg, healthy.maxKg) + 6) / 10) * 10;
+      const pct = (kg: number) =>
+        `${Math.min(100, Math.max(0, ((kg - scaleMin) / (scaleMax - scaleMin)) * 100))}%` as const;
       const unsafe =
         planResult && !planResult.ok && planResult.reason === 'unsafe_pace' ? planResult : null;
+      const dateChip = (label: string, days: number) => {
+        const date = new Date(`${today}T00:00:00Z`);
+        date.setUTCDate(date.getUTCDate() + days);
+        return { label, iso: date.toISOString().slice(0, 10) };
+      };
+      const timeframeOptions = [
+        {
+          label: 'Healthy pace (rec.)',
+          selected: draft.requestedDate == null,
+          onPress: () =>
+            update({
+              requestedDate: null,
+              paceKgPerWeek: draft.paceKgPerWeek ?? paceOptions(draft)[1]?.pace ?? 0.5,
+            }),
+        },
+        ...[dateChip('3 months', 90), dateChip('6 months', 180)].map((d) => ({
+          label: d.label,
+          selected: draft.requestedDate === d.iso,
+          onPress: () => update({ requestedDate: d.iso, paceKgPerWeek: null }),
+        })),
+        {
+          label:
+            draft.requestedDate != null &&
+            ![90, 180].some((days) => dateChip('', days).iso === draft.requestedDate)
+              ? `Custom · ${formatDateShort(draft.requestedDate)}`
+              : 'Custom date',
+          selected:
+            draft.requestedDate != null &&
+            ![90, 180].some((days) => dateChip('', days).iso === draft.requestedDate),
+          onPress: () => {
+            // Custom = 6 weeks out, which exercises the guardrail honestly.
+            const d = dateChip('Custom', 42);
+            update({ requestedDate: d.iso, paceKgPerWeek: null });
+          },
+        },
+      ];
+      const plan = planResult?.ok ? planResult.plan : null;
+      const statWell = (label: string, statValue: string, valueColor?: string) => (
+        <View
+          style={{
+            flex: 1,
+            borderRadius: 12,
+            backgroundColor: sc.mist,
+            padding: 16,
+            gap: 2,
+          }}
+        >
+          <Text style={t.caption}>{label}</Text>
+          <Text style={[t.title, valueColor ? { color: valueColor } : null]}>{statValue}</Text>
+        </View>
+      );
       return (
         <>
-          {options.map((o) => (
-            <OptionCard
-              key={o.pace}
-              title={`${o.label} — ${o.pace} kg/week`}
-              subtitle={
-                draft.weightKg != null && draft.targetWeightKg != null
-                  ? `About ${Math.ceil(Math.abs(draft.weightKg - draft.targetWeightKg) / o.pace)} weeks to your target`
-                  : undefined
-              }
-              selected={draft.requestedDate == null && draft.paceKgPerWeek === o.pace}
-              onPress={() => update({ paceKgPerWeek: o.pace, requestedDate: null })}
+          <SectionCard>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <View
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: sc.mist,
+                  borderWidth: 1,
+                  borderColor: sc.line,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={t.labelSm}>Now · {formatWeight(draft.weightKg, unit)}</Text>
+              </View>
+              <Icon name="arrow-right" size={20} color={sc.slate} />
+              <View
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: sc.evergreenTint,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={[t.labelSm, { color: onEvergreenSoft }]}>
+                  Healthy: {healthy.minKg}–{healthy.maxKg} kg
+                </Text>
+              </View>
+            </View>
+            <BigStepper
+              valueLabel={targetDisplay}
+              unitLabel={unit}
+              onMinus={() => update({ targetWeightKg: Math.round((target - 1) * 10) / 10 })}
+              onPlus={() => update({ targetWeightKg: Math.round((target + 1) * 10) / 10 })}
+              minusLabel="Decrease target weight"
+              plusLabel="Increase target weight"
             />
-          ))}
-          <Text style={typography.h3}>Or aim for a date</Text>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {[
-              { label: 'In 3 months', days: 90 },
-              { label: 'In 6 months', days: 180 },
-              { label: 'In 12 months', days: 365 },
-            ].map((d) => {
-              const date = new Date(`${today}T00:00:00Z`);
-              date.setUTCDate(date.getUTCDate() + d.days);
-              const iso = date.toISOString().slice(0, 10);
-              return (
-                <Chip
-                  key={d.label}
-                  label={d.label}
-                  selected={draft.requestedDate === iso}
-                  onPress={() => update({ requestedDate: iso, paceKgPerWeek: null })}
-                />
-              );
-            })}
+            {stepId === 'B8' ? (
+              <View style={{ gap: 4 }}>
+                <View
+                  style={{
+                    height: 12,
+                    borderRadius: 999,
+                    backgroundColor: sc.line,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      left: pct(healthy.minKg),
+                      right: `${100 - parseFloat(pct(healthy.maxKg))}%`,
+                      backgroundColor: sc.evergreenTint,
+                      borderRadius: 999,
+                    }}
+                  />
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -1,
+                      left: pct(target),
+                      marginLeft: -7,
+                      width: 14,
+                      height: 14,
+                      borderRadius: 999,
+                      backgroundColor: sc.evergreen,
+                      borderWidth: 2,
+                      borderColor: sc.surface,
+                    }}
+                  />
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={t.caption}>
+                    {unit === 'kg' ? `${scaleMin} kg` : `${Math.round(kgToLb(scaleMin))} lb`}
+                  </Text>
+                  <Text style={[t.caption, { color: sc.evergreen, fontFamily: 'Inter_500Medium' }]}>
+                    Healthy range
+                  </Text>
+                  <Text style={t.caption}>
+                    {unit === 'kg' ? `${scaleMax} kg` : `${Math.round(kgToLb(scaleMax))} lb`}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+          </SectionCard>
+
+          <View style={{ gap: 8 }}>
+            <Text style={t.title}>Timeframe</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {timeframeOptions.map((option) => {
+                const isUnsafeSelected = !!unsafe && option.selected;
+                return (
+                  <Pressable
+                    key={option.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: option.selected }}
+                    accessibilityLabel={option.label}
+                    onPress={option.onPress}
+                    style={{
+                      width: '48%',
+                      flexGrow: 1,
+                      minHeight: 48,
+                      borderRadius: 14,
+                      paddingHorizontal: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isUnsafeSelected
+                        ? '#FFF3DE'
+                        : option.selected
+                          ? sc.evergreen
+                          : sc.surface,
+                      borderWidth: isUnsafeSelected ? 2 : option.selected ? 0 : 1,
+                      borderColor: isUnsafeSelected ? '#F2A93B' : sc.line,
+                    }}
+                  >
+                    <Text
+                      style={[
+                        t.labelSm,
+                        {
+                          color: isUnsafeSelected
+                            ? '#8A5A00'
+                            : option.selected
+                              ? '#FFFFFF'
+                              : sc.ink,
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+
           {unsafe ? (
-            <>
-              <ErrorBox
-                message={`That date needs a faster pace than is safe for you, so we cannot build that plan. A steadier finish is ${unsafe.suggestedGoalDate ? formatDateLong(unsafe.suggestedGoalDate) : 'later'} at ${unsafe.suggestedPaceKgPerWeek} kg/week.`}
-              />
-              <SecondaryButton
-                label="Use the safe date"
-                onPress={() =>
-                  update({ requestedDate: unsafe.suggestedGoalDate ?? null, paceKgPerWeek: null })
-                }
-              />
-            </>
-          ) : planResult?.ok ? (
-            <InfoBox
-              tone="lime"
-              title="That pace works"
-              message={`About ${planResult.plan.dailyKcal.toLocaleString()} kcal a day, reaching your target around ${formatDateLong(planResult.plan.goalDate)} (${planWeeks(planResult.plan)} weeks).`}
-            />
+            <View
+              style={{
+                borderRadius: 20,
+                backgroundColor: '#FFF3DE',
+                borderWidth: 1,
+                borderColor: 'rgba(242,169,59,0.4)',
+                padding: 20,
+                gap: 16,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 999,
+                    backgroundColor: sc.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="shield-check-outline" size={22} color="#8A5A00" />
+                </View>
+                <Text style={[t.body, { flex: 1, color: '#8A5A00' }]}>
+                  We can&apos;t set this pace. Losing{' '}
+                  {formatWeight(Math.abs(draft.weightKg - target), unit)} that fast isn&apos;t safe
+                  and usually comes back.
+                </Text>
+              </View>
+              <View
+                style={{
+                  borderRadius: 12,
+                  backgroundColor: sc.surface,
+                  borderWidth: 1,
+                  borderColor: 'rgba(242,169,59,0.3)',
+                  padding: 16,
+                  gap: 8,
+                }}
+              >
+                <Text style={t.caption}>Recommended option</Text>
+                <Text style={t.title}>
+                  Healthy pace: {unsafe.suggestedPaceKgPerWeek} kg/week · reach{' '}
+                  {formatWeight(target, unit)} by{' '}
+                  {unsafe.suggestedGoalDate ? formatDateShort(unsafe.suggestedGoalDate) : '—'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Use healthy pace"
+                  onPress={() =>
+                    update({
+                      requestedDate: unsafe.suggestedGoalDate ?? null,
+                      paceKgPerWeek: null,
+                    })
+                  }
+                  style={{
+                    minHeight: 48,
+                    borderRadius: 14,
+                    backgroundColor: sc.coral,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: 4,
+                  }}
+                >
+                  <Text style={[t.labelLg, { color: sc.ink }]}>Use healthy pace</Text>
+                </Pressable>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pick another date"
+                onPress={() => update({ requestedDate: null })}
+                style={{
+                  alignItems: 'center',
+                  paddingVertical: 4,
+                  minHeight: 40,
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={[t.labelSm, { color: sc.evergreen }]}>Pick another date</Text>
+              </Pressable>
+            </View>
+          ) : plan ? (
+            <SectionCard>
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                {statWell('Daily target', `${plan.dailyKcal.toLocaleString()} kcal/day`)}
+                {statWell(
+                  'Steady pace',
+                  plan.paceKgPerWeek > 0 ? `${plan.paceKgPerWeek} kg/week` : 'Steady',
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                {statWell('Goal date', formatDateShort(plan.goalDate), sc.evergreen)}
+                {statWell('Water target', `${plan.waterGlasses} glasses`)}
+              </View>
+            </SectionCard>
           ) : null}
         </>
       );
     }
     case 'B10': {
-      const styles: { value: DietStyle; title: string; subtitle: string }[] = [
-        { value: 'balanced', title: 'Balanced', subtitle: 'A bit of everything. Easiest to keep.' },
+      const styles: { value: DietStyle; icon: IconName; title: string; subtitle: string }[] = [
+        {
+          value: 'balanced',
+          icon: 'silverware-fork-knife',
+          title: 'Balanced',
+          subtitle: 'A bit of everything, easiest to keep',
+        },
         {
           value: 'higher_protein',
+          icon: 'egg-outline',
           title: 'Higher protein',
-          subtitle: 'Keeps you full and protects muscle.',
+          subtitle: 'Keeps you full, protects muscle',
         },
-        { value: 'lower_carb', title: 'Lower carb', subtitle: 'Fewer carbs, more healthy fats.' },
-        { value: 'moderate_carb', title: 'Moderate carb', subtitle: 'A middle path on carbs.' },
-        { value: 'plant_protein', title: 'Plant protein', subtitle: 'Protein mostly from plants.' },
+        {
+          value: 'lower_carb',
+          icon: 'leaf',
+          title: 'Lower carb',
+          subtitle: 'Fewer starches and sugars',
+        },
+        {
+          value: 'moderate_carb',
+          icon: 'grain',
+          title: 'Moderate carb',
+          subtitle: 'Steady energy, smaller portions',
+        },
+        {
+          value: 'plant_protein',
+          icon: 'spa-outline',
+          title: 'Plant-based protein',
+          subtitle: 'Vegetarian or vegan, protein-rich',
+        },
       ];
       return (
         <>
           {styles.map((s) => (
-            <OptionCard
-              key={s.value}
-              title={s.title}
-              subtitle={s.subtitle}
-              selected={draft.dietStyle === s.value}
-              onPress={() => update({ dietStyle: s.value })}
-            />
+            <View key={s.value}>
+              <StitchOptionCard
+                icon={s.icon}
+                title={s.title}
+                subtitle={s.subtitle}
+                selected={draft.dietStyle === s.value}
+                onPress={() => update({ dietStyle: s.value })}
+              />
+              {s.value === 'balanced' ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 16,
+                    right: 16,
+                    borderRadius: 999,
+                    backgroundColor: sc.lime,
+                    paddingHorizontal: 10,
+                    paddingVertical: 2,
+                  }}
+                >
+                  <Text style={[t.labelSm, { color: sc.ink }]}>Recommended</Text>
+                </View>
+              ) : null}
+            </View>
           ))}
+          <Text style={[t.caption, { textAlign: 'center' }]}>You can change this anytime.</Text>
         </>
       );
     }
@@ -614,178 +1025,508 @@ function StepBodyPart2(props: StepProps) {
             meals: draft.schedule.meals.map((m, i) => (i === index ? { ...m, ...patch } : m)),
           },
         });
+      const timeCard = (
+        label: string,
+        icon: IconName,
+        value: string,
+        onShift: (delta: number) => void,
+      ) => (
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: sc.surface,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: sc.line,
+            padding: 20,
+            gap: 6,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name={icon} size={18} color={sc.evergreen} />
+            <Text style={t.caption}>{label}</Text>
+          </View>
+          <Text style={t.title}>{formatTime12h(value)}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[-30, 30].map((delta) => (
+              <Pressable
+                key={delta}
+                accessibilityRole="button"
+                accessibilityLabel={`${label} ${delta < 0 ? 'earlier' : 'later'} by 30 minutes`}
+                onPress={() => onShift(delta)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: sc.mist,
+                  borderWidth: 1,
+                  borderColor: sc.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name={delta < 0 ? 'minus' : 'plus'} size={18} color={sc.ink} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      );
       return (
         <>
-          <StepperRow
-            label="Wake up"
-            valueLabel={draft.schedule.wake}
-            onMinus={() =>
-              update({ schedule: { ...draft.schedule, wake: shiftTime(draft.schedule.wake, -30) } })
-            }
-            onPlus={() =>
-              update({ schedule: { ...draft.schedule, wake: shiftTime(draft.schedule.wake, 30) } })
-            }
-          />
-          <StepperRow
-            label="Sleep"
-            valueLabel={draft.schedule.sleep}
-            onMinus={() =>
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            {timeCard('I usually wake up', 'weather-sunny', draft.schedule.wake, (delta) =>
               update({
-                schedule: { ...draft.schedule, sleep: shiftTime(draft.schedule.sleep, -30) },
-              })
-            }
-            onPlus={() =>
+                schedule: { ...draft.schedule, wake: shiftTime(draft.schedule.wake, delta) },
+              }),
+            )}
+            {timeCard('I usually sleep', 'bed-outline', draft.schedule.sleep, (delta) =>
               update({
-                schedule: { ...draft.schedule, sleep: shiftTime(draft.schedule.sleep, 30) },
-              })
-            }
-          />
-          {draft.schedule.meals.map((meal, i) => (
-            <View key={meal.slot} style={{ gap: 8 }}>
-              <ToggleRow
-                label={slotLabels[meal.slot] ?? meal.slot}
-                value={meal.enabled}
-                onValueChange={(enabled) => setMeal(i, { enabled })}
-              />
-              {meal.enabled ? (
-                <StepperRow
-                  label={`${slotLabels[meal.slot] ?? meal.slot} time`}
-                  valueLabel={meal.time}
-                  onMinus={() => setMeal(i, { time: shiftTime(meal.time, -30) })}
-                  onPlus={() => setMeal(i, { time: shiftTime(meal.time, 30) })}
-                />
-              ) : null}
-            </View>
-          ))}
+                schedule: { ...draft.schedule, sleep: shiftTime(draft.schedule.sleep, delta) },
+              }),
+            )}
+          </View>
+          <View
+            style={{
+              backgroundColor: sc.surface,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: sc.line,
+              overflow: 'hidden',
+            }}
+          >
+            <Text style={[t.title, { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 }]}>
+              Your meal times
+            </Text>
+            {draft.schedule.meals.map((meal, i) => (
+              <View
+                key={meal.slot}
+                style={{
+                  minHeight: 56,
+                  paddingHorizontal: 20,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: sc.line,
+                  backgroundColor: meal.enabled ? sc.surface : 'rgba(246,248,244,0.6)',
+                }}
+              >
+                <Text style={[t.bodyLg, { color: meal.enabled ? sc.ink : sc.slate }]}>
+                  {slotLabels[meal.slot] ?? meal.slot}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  {meal.enabled ? (
+                    <>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${slotLabels[meal.slot]} earlier`}
+                        onPress={() => setMeal(i, { time: shiftTime(meal.time, -30) })}
+                        style={{
+                          minWidth: 32,
+                          minHeight: 40,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="minus" size={16} color={sc.slate} />
+                      </Pressable>
+                      <Text style={[t.labelSm, { color: sc.evergreen }]}>
+                        {formatTime12h(meal.time)}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${slotLabels[meal.slot]} later`}
+                        onPress={() => setMeal(i, { time: shiftTime(meal.time, 30) })}
+                        style={{
+                          minWidth: 32,
+                          minHeight: 40,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon name="plus" size={16} color={sc.slate} />
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Text style={[t.labelSm, { color: sc.slate }]}>Off</Text>
+                  )}
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: meal.enabled }}
+                    accessibilityLabel={`${slotLabels[meal.slot]} reminders`}
+                    onPress={() => setMeal(i, { enabled: !meal.enabled })}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 4,
+                        borderWidth: 1,
+                        borderColor: meal.enabled ? sc.evergreen : sc.line,
+                        backgroundColor: meal.enabled ? sc.evergreen : sc.surface,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {meal.enabled ? <Icon name="check" size={14} color="#FFFFFF" /> : null}
+                    </View>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
+            We&apos;ll time your meal and water reminders to fit.
+          </Text>
         </>
       );
     }
-    case 'B12':
+    case 'B12': {
+      const promises: { icon: IconName; title: string; body: string }[] = [
+        {
+          icon: 'lock-outline',
+          title: 'Private by default',
+          body: 'Your data and progress are never shared unless you tap share.',
+        },
+        {
+          icon: 'scale-balance',
+          title: 'Honest numbers',
+          body: "Calories are shown as ranges, because photos can't be exact.",
+        },
+        {
+          icon: 'shield-check-outline',
+          title: 'Safe goals only',
+          body: "We won't set a pace that harms you.",
+        },
+        {
+          icon: 'auto-fix',
+          title: 'Real projections, not filters',
+          body: 'Your future body follows your data.',
+        },
+      ];
       return (
         <>
-          {[
-            [
-              'No shaming, ever',
-              'Going over your budget is information, not failure. Amber, never red.',
-            ],
-            ['Honest estimates', 'AI food estimates come as ranges, not fake-precise numbers.'],
-            [
-              'Your data is yours',
-              'Health answers are private, never sold, and deletable any time.',
-            ],
-            [
-              'Safe by design',
-              'Calorie floors and healthy-range targets are built in, with no override.',
-            ],
-          ].map(([title, body]) => (
-            <OptionCard key={title} title={title ?? ''} subtitle={body} selected />
+          {promises.map((promise) => (
+            <View
+              key={promise.title}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 16,
+                backgroundColor: sc.surface,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: sc.line,
+                padding: 20,
+              }}
+            >
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: sc.evergreenTint,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon name={promise.icon} size={22} color={sc.evergreen} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={t.title}>{promise.title}</Text>
+                <Text style={t.bodySlate}>{promise.body}</Text>
+              </View>
+            </View>
           ))}
-          <ToggleRow
+          <StitchToggleRow
             label="Personalised suggestions"
             subtitle="Use my answers to tailor meals and reminders."
             value={draft.personalisationConsent}
             onValueChange={(personalisationConsent) => update({ personalisationConsent })}
           />
-          <ToggleRow
+          <StitchToggleRow
             label="Anonymous analytics"
             subtitle="Helps us improve NextMe. Never includes your weight or health notes."
             value={draft.analyticsConsent}
             onValueChange={(analyticsConsent) => update({ analyticsConsent })}
           />
+          <Text
+            style={[
+              t.labelSm,
+              { color: sc.evergreen, textAlign: 'center', textDecorationLine: 'underline' },
+            ]}
+          >
+            Read our privacy policy
+          </Text>
         </>
       );
+    }
     case 'B13':
       return <AvatarStep draft={draft} update={update} />;
     case 'B14':
       return <FutureBodyStep draft={draft} today={today} planResult={planResult} />;
-    case 'B15':
+    case 'B15': {
+      const nowKg = draft.weightKg;
+      const goalKg = planResult?.ok ? planResult.plan.targetWeightKg : draft.targetWeightKg;
+      const benefits = [
+        'Live future body that updates with your habits',
+        'Month 1, Month 3 and Goal timeline',
+        'Unlimited photo logging',
+        'Unlimited menu scans when you eat out',
+        'Personal meal alternatives and full-day plan',
+      ];
+      const planCard = (title: string, sub: string, selected: boolean, badge?: string) => (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            borderRadius: 20,
+            backgroundColor: sc.surface,
+            borderWidth: selected ? 2 : 1,
+            borderColor: selected ? sc.evergreen : sc.line,
+            padding: 20,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={t.title}>{title}</Text>
+              {badge ? (
+                <View
+                  style={{
+                    borderRadius: 999,
+                    backgroundColor: sc.lime,
+                    paddingHorizontal: 10,
+                    paddingVertical: 2,
+                  }}
+                >
+                  <Text style={[t.labelSm, { color: sc.ink }]}>{badge}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={t.bodySlate}>{sub}</Text>
+          </View>
+          <Icon
+            name={selected ? 'check-circle' : 'radiobox-blank'}
+            size={22}
+            color={selected ? sc.evergreen : sc.line}
+          />
+        </View>
+      );
       return (
         <>
-          <InfoBox
-            tone="lime"
-            title="Premium is coming soon"
-            message="Billing is not switched on yet, so everything in this version is free. This screen shows what Premium will include."
-          />
-          {[
-            'Live future-body projection with month-by-month stops',
-            'Unlimited photo logging and menu scans',
-            'Full recipe catalogue and meal alternatives',
-            'Vision share cards',
-          ].map((line) => (
-            <Text key={line} style={typography.body}>
-              ✓ {line}
-            </Text>
-          ))}
-          <OptionCard
-            title={PAYWALL_STUB.yearly.label}
-            subtitle={`${PAYWALL_STUB.yearly.priceLabel} · ${PAYWALL_STUB.yearly.note}`}
-          />
-          <OptionCard
-            title={PAYWALL_STUB.monthly.label}
-            subtitle={`${PAYWALL_STUB.monthly.priceLabel} · ${PAYWALL_STUB.monthly.note}`}
-          />
-          <Text style={[typography.caption, { color: c.slate }]}>
-            Placeholder prices for layout only — final local prices will come from Google Play.
-            NextMe gives general wellness guidance, not medical advice.
+          <SectionCard>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              <View
+                style={{
+                  width: 80,
+                  height: 96,
+                  borderRadius: 12,
+                  backgroundColor: sc.mist,
+                  overflow: 'hidden',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Image
+                  source={paywallImage}
+                  style={{ width: 80, height: 96 }}
+                  resizeMode="contain"
+                  accessibilityLabel="Avatar preview"
+                />
+              </View>
+              <View style={{ flex: 1, flexDirection: 'row', gap: 8 }}>
+                {['Month 1', 'Month 3'].map((label) => (
+                  <View
+                    key={label}
+                    style={{
+                      flex: 1,
+                      borderRadius: 12,
+                      backgroundColor: 'rgba(238,255,191,0.7)',
+                      borderWidth: 1,
+                      borderColor: sc.lime,
+                      padding: 8,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <Icon name="lock-outline" size={16} color={sc.ink} />
+                    <Text style={t.labelSm}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={t.caption}>
+                Now {nowKg != null ? formatWeight(nowKg, draft.weightUnit) : '—'}
+              </Text>
+              <Text style={t.caption}>→</Text>
+              <Text style={[t.caption, { color: sc.evergreen }]}>
+                Goal {goalKg != null ? formatWeight(goalKg, draft.weightUnit) : '—'}
+              </Text>
+            </View>
+          </SectionCard>
+          <SectionCard gap={8}>
+            {benefits.map((line) => (
+              <View key={line} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                <Icon name="check-circle" size={20} color="#2E9E6B" />
+                <Text style={[t.body, { flex: 1 }]}>{line}</Text>
+              </View>
+            ))}
+          </SectionCard>
+          <View style={{ gap: 8 }}>
+            {planCard(
+              `Yearly · ${PAYWALL_STUB.yearly.priceLabel.replace(' / year', '')}`,
+              'About $5/month · 7-day free trial',
+              true,
+              'Save 50%',
+            )}
+            {planCard(
+              `Monthly · ${PAYWALL_STUB.monthly.priceLabel.replace(' / month', '')}`,
+              'Billed monthly',
+              false,
+            )}
+          </View>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
+            Premium billing is not switched on yet — everything in this version is free, and final
+            local prices will come from Google Play. Cancel anytime.
+          </Text>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
+            Restore purchase · Terms · Privacy
           </Text>
         </>
       );
+    }
     case 'B16': {
       if (!planResult?.ok) {
         return (
-          <ErrorBox message="Your plan could not be built yet — go back and check the earlier steps." />
+          <ErrorCard message="Your plan could not be built yet — go back and check the earlier steps." />
         );
       }
       const plan = planResult.plan;
+      const tile = (
+        label: string,
+        tileValue: string,
+        unitLabel: string,
+        bg: string,
+        labelColor: string,
+      ) => (
+        <View style={{ flex: 1, borderRadius: 12, backgroundColor: bg, padding: 16, gap: 4 }}>
+          <Text style={[t.caption, { color: labelColor }]}>{label}</Text>
+          <Text style={t.displayNum}>{tileValue}</Text>
+          <Text style={t.caption}>{unitLabel}</Text>
+        </View>
+      );
       return (
         <>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <StatCard
-              label="Daily budget"
-              value={`${plan.dailyKcal.toLocaleString()}`}
-              subtitle="kcal a day"
-            />
-            <StatCard
-              label="Water"
-              value={`${plan.waterGlasses} glasses`}
-              subtitle={`${plan.waterMl.toLocaleString()} ml a day`}
-            />
-          </View>
-          <WaterGlassRow filled={0} total={plan.waterGlasses} />
-          <MacroBar
-            label="Protein"
-            grams={plan.macros.proteinG}
-            targetG={plan.macros.proteinG}
-            color={c.protein}
-          />
-          <MacroBar
-            label="Carbs"
-            grams={plan.macros.carbsG}
-            targetG={plan.macros.carbsG}
-            color={c.carbs}
-          />
-          <MacroBar label="Fat" grams={plan.macros.fatG} targetG={plan.macros.fatG} color={c.fat} />
-          <Text style={[typography.small, { color: c.slate }]}>
-            Plus about {plan.macros.fibreG} g of fibre a day.
-          </Text>
-          {plan.paceKgPerWeek > 0 ? (
-            <InfoBox
-              tone="lime"
-              title={`Target ${formatWeight(plan.targetWeightKg, draft.weightUnit)} by ${formatDateLong(plan.goalDate)}`}
-              message={`That is ${plan.paceKgPerWeek} kg a week for about ${planWeeks(plan)} weeks — a pace your body can actually keep.`}
-            />
-          ) : (
-            <InfoBox
-              tone="lime"
-              title="Holding steady"
-              message="Your budget matches your maintenance calories, with protein and water to keep you on rhythm."
-            />
-          )}
+          <SectionCard>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              {tile(
+                'Daily target',
+                plan.dailyKcal.toLocaleString(),
+                'kcal a day',
+                'rgba(216,243,234,0.6)',
+                onEvergreenSoft,
+              )}
+              {tile(
+                'Hydration',
+                String(plan.waterGlasses),
+                'glasses of water',
+                'rgba(227,243,255,0.7)',
+                '#00354A',
+              )}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              {tile(
+                'Steady pace',
+                plan.paceKgPerWeek > 0 ? String(plan.paceKgPerWeek) : '—',
+                'kg a week',
+                sc.mist,
+                sc.slate,
+              )}
+              {tile('Target date', formatDateShort(plan.goalDate), 'Goal', '#EEFFBF', '#273500')}
+            </View>
+            <View style={{ gap: 8 }}>
+              <MacroBar
+                label="Protein"
+                grams={plan.macros.proteinG}
+                targetG={plan.macros.proteinG}
+                color={sc.protein}
+              />
+              <MacroBar
+                label="Carbs"
+                grams={plan.macros.carbsG}
+                targetG={plan.macros.carbsG}
+                color={sc.carbs}
+              />
+              <MacroBar
+                label="Fat"
+                grams={plan.macros.fatG}
+                targetG={plan.macros.fatG}
+                color={sc.fat}
+              />
+              <Text style={t.caption}>
+                Plus about {plan.macros.fibreG} g of fibre and {plan.waterMl.toLocaleString()} ml of
+                water a day.
+              </Text>
+            </View>
+          </SectionCard>
+          <SectionCard>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Image
+                source={nowImage}
+                style={{ width: 56, height: 64, borderRadius: 12, backgroundColor: sc.mist }}
+                resizeMode="contain"
+                accessibilityLabel="Your avatar"
+              />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={t.caption}>Your trajectory</Text>
+                <Text style={t.title}>
+                  Now{' '}
+                  {draft.weightKg != null ? formatWeight(draft.weightKg, draft.weightUnit) : '—'} →
+                  Goal {formatWeight(plan.targetWeightKg, draft.weightUnit)}
+                </Text>
+              </View>
+            </View>
+          </SectionCard>
+          <SectionCard>
+            <Text style={t.title}>What happens next</Text>
+            {[
+              "We'll suggest every meal",
+              'One-tap water and food logging',
+              'Your future body updates every weigh-in',
+            ].map((line) => (
+              <View key={line} style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 999,
+                    backgroundColor: '#EEFFBF',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="check" size={16} color={sc.evergreen} />
+                </View>
+                <Text style={[t.body, { flex: 1 }]}>{line}</Text>
+              </View>
+            ))}
+          </SectionCard>
           {planResult.notes.includes('kcal_floor_applied') ? (
-            <InfoBox message="We raised your daily budget to a safe minimum. Eating below that is not something NextMe will plan for you." />
+            <InfoCard message="We raised your daily budget to a safe minimum. Eating below that is not something NextMe will plan for you." />
           ) : null}
           {planResult.notes.includes('pregnancy_maintain_doctor_note') ? (
-            <InfoBox message="This is a maintain plan for pregnancy/breastfeeding. Please check it with your doctor or midwife." />
+            <InfoCard message="This is a maintain plan for pregnancy/breastfeeding. Please check it with your doctor or midwife." />
           ) : null}
           <Disclaimer />
         </>
@@ -793,11 +1534,87 @@ function StepBodyPart2(props: StepProps) {
     }
     case 'B17':
       return <AccountStep {...props} />;
-    case 'B18':
+    case 'B18': {
+      const notifications: {
+        icon: IconName;
+        tileBg: string;
+        iconColor: string;
+        title: string;
+        message: string;
+      }[] = [
+        {
+          icon: 'silverware-fork-knife',
+          tileBg: sc.evergreen,
+          iconColor: '#FFFFFF',
+          title: `NextMe · ${formatTime12h(draft.schedule.meals.find((m) => m.slot === 'lunch')?.time ?? '13:00')}`,
+          message: `Lunch at ${formatTime12h(draft.schedule.meals.find((m) => m.slot === 'lunch')?.time ?? '13:00')} — your suggested meal is ready to log`,
+        },
+        {
+          icon: 'water-outline',
+          tileBg: '#E3F3FF',
+          iconColor: '#00354A',
+          title: 'NextMe · Hydration',
+          message: '2 more glasses before 6 PM to stay on track',
+        },
+        {
+          icon: 'scale-bathroom',
+          tileBg: '#EEFFBF',
+          iconColor: '#273500',
+          title: 'NextMe · Weigh-in',
+          message: 'Weigh-in morning: see your future body update',
+        },
+      ];
       return (
         <>
-          {props.saveError ? <ErrorBox message={props.saveError} /> : null}
-          <ToggleRow
+          {props.saveError ? <ErrorCard message={props.saveError} /> : null}
+          <View
+            style={{
+              borderRadius: 28,
+              backgroundColor: 'rgba(216,243,234,0.6)',
+              borderWidth: 1,
+              borderColor: 'rgba(31,111,92,0.2)',
+              padding: 20,
+              gap: 16,
+            }}
+          >
+            <Text style={[t.displayNum, { textAlign: 'center', paddingVertical: 4 }]}>12:55</Text>
+            {notifications.map((n) => (
+              <View
+                key={n.title}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  gap: 16,
+                  backgroundColor: sc.surface,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: sc.line,
+                  padding: 16,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 8,
+                    backgroundColor: n.tileBg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={n.icon} size={18} color={n.iconColor} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={t.labelSm}>{n.title}</Text>
+                  <Text style={t.bodySlate}>{n.message}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+          <Text style={[t.bodyLg, { color: sc.slate, textAlign: 'center' }]}>
+            Quiet hours while you sleep. Turn any reminder off anytime.
+          </Text>
+          <StitchToggleRow
             label="Meal reminders"
             subtitle="A nudge at your meal times."
             value={draft.notificationPrefs.meals}
@@ -805,7 +1622,7 @@ function StepBodyPart2(props: StepProps) {
               update({ notificationPrefs: { ...draft.notificationPrefs, meals } })
             }
           />
-          <ToggleRow
+          <StitchToggleRow
             label="Water nudges"
             subtitle="Only when you are behind — never spam."
             value={draft.notificationPrefs.water}
@@ -813,7 +1630,7 @@ function StepBodyPart2(props: StepProps) {
               update({ notificationPrefs: { ...draft.notificationPrefs, water } })
             }
           />
-          <ToggleRow
+          <StitchToggleRow
             label="Weekly weigh-in"
             subtitle="One gentle check-in a week."
             value={draft.notificationPrefs.weighIn}
@@ -821,7 +1638,7 @@ function StepBodyPart2(props: StepProps) {
               update({ notificationPrefs: { ...draft.notificationPrefs, weighIn } })
             }
           />
-          <ToggleRow
+          <StitchToggleRow
             label="Streak saver"
             subtitle="An evening reminder if nothing is logged yet."
             value={draft.notificationPrefs.streak}
@@ -829,172 +1646,196 @@ function StepBodyPart2(props: StepProps) {
               update({ notificationPrefs: { ...draft.notificationPrefs, streak } })
             }
           />
-          <Text style={[typography.small, { color: c.slate }]}>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
             We will ask for notification permission when reminders switch on in the next update.
             Your choices are saved with your plan now.
           </Text>
         </>
       );
+    }
     default:
       return null;
   }
 }
 
+function UnitToggle(props: { draft: OnboardingDraft; update: StepProps['update'] }) {
+  const metric = props.draft.weightUnit === 'kg';
+  const segment = (label: string, selected: boolean, onPress: () => void) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        backgroundColor: selected ? sc.evergreen : 'transparent',
+      }}
+    >
+      <Text style={[t.labelSm, { color: selected ? '#FFFFFF' : sc.slate }]}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        backgroundColor: sc.surface,
+        borderWidth: 1,
+        borderColor: sc.line,
+        borderRadius: 999,
+        padding: 2,
+      }}
+    >
+      {segment('kg / cm', metric, () => props.update({ weightUnit: 'kg', heightUnit: 'cm' }))}
+      {segment('lb / ft', !metric, () => props.update({ weightUnit: 'lb', heightUnit: 'ftin' }))}
+    </View>
+  );
+}
+
 function AboutYouStep(props: { draft: OnboardingDraft; update: StepProps['update'] }) {
   const { draft, update } = props;
-  const [birthYearText, setBirthYearText] = useState(
-    draft.birthYear ? String(draft.birthYear) : '',
-  );
-  const options: { value: SexForCalc; title: string; subtitle: string }[] = [
-    { value: 'female', title: 'Female', subtitle: 'Uses the female energy formula.' },
-    { value: 'male', title: 'Male', subtitle: 'Uses the male energy formula.' },
-    { value: 'unspecified', title: 'Prefer not to say', subtitle: 'We average the two formulas.' },
+  const currentYear = new Date().getFullYear();
+  // Stitch shows an age stepper (sample 32). Storage stays birthYear; the
+  // 18+ safety gate wins over the design's 16 minimum.
+  useEffect(() => {
+    if (draft.birthYear == null) update({ birthYear: currentYear - 32 });
+  }, []);
+  const age = draft.birthYear != null ? currentYear - draft.birthYear : 32;
+  const setAge = (next: number) =>
+    update({ birthYear: currentYear - Math.min(99, Math.max(18, next)) });
+  const options: { value: SexForCalc; label: string }[] = [
+    { value: 'female', label: 'Female' },
+    { value: 'male', label: 'Male' },
+    { value: 'unspecified', label: 'Prefer not to say' },
   ];
   return (
     <>
-      <NumberField
-        label="Your name (optional)"
-        value={draft.displayName}
-        onChangeText={(displayName) => update({ displayName })}
-        placeholder="e.g. Sam"
-        keyboardType="default"
-        autoCapitalize="words"
-      />
-      {options.map((o) => (
-        <OptionCard
-          key={o.value}
-          title={o.title}
-          subtitle={o.subtitle}
-          selected={draft.sexForCalc === o.value}
-          onPress={() => update({ sexForCalc: o.value })}
+      <SectionCard>
+        <Text style={t.title}>Age</Text>
+        <BigStepper
+          valueLabel={String(age)}
+          unitLabel="years"
+          onMinus={() => setAge(age - 1)}
+          onPlus={() => setAge(age + 1)}
+          minusLabel="Decrease age"
+          plusLabel="Increase age"
         />
-      ))}
-      <NumberField
-        label="Year of birth"
-        value={birthYearText}
-        onChangeText={(text) => {
-          setBirthYearText(text);
-          const year = Number.parseInt(text, 10);
-          update({ birthYear: Number.isFinite(year) && text.length === 4 ? year : null });
-        }}
-        placeholder="e.g. 1995"
-        keyboardType="number-pad"
-      />
-      <Text style={[typography.small, { color: c.slate }]}>NextMe plans are for adults (18+).</Text>
+        <Text style={t.caption}>NextMe plans are for adults (18+).</Text>
+      </SectionCard>
+      <SectionCard>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Text style={[t.title, { flex: 1 }]}>Sex used for calorie calculation</Text>
+          <Icon name="information-outline" size={20} color={sc.slate} />
+        </View>
+        <ChipWrap>
+          {options.map((o) => (
+            <StitchChip
+              key={o.value}
+              label={o.label}
+              minHeight={48}
+              selected={draft.sexForCalc === o.value}
+              onPress={() => update({ sexForCalc: o.value })}
+            />
+          ))}
+        </ChipWrap>
+        <Text style={t.caption}>Only used for the energy formula.</Text>
+      </SectionCard>
+      <SectionCard gap={8}>
+        <StitchInput
+          label="What should we call you?"
+          value={draft.displayName}
+          onChangeText={(displayName) => update({ displayName })}
+          placeholder="e.g. Sam"
+          autoCapitalize="words"
+        />
+      </SectionCard>
     </>
   );
 }
 
 function HeightWeightStep(props: { draft: OnboardingDraft; update: StepProps['update'] }) {
   const { draft, update } = props;
-  const initialFtIn = draft.heightCm != null ? cmToFtIn(draft.heightCm) : { ft: 5, inches: 7 };
-  const [heightText, setHeightText] = useState(
-    draft.heightCm != null ? String(draft.heightCm) : '',
+  const metric = draft.weightUnit === 'kg';
+  // Stitch sliders with sample defaults (175 cm / 84 kg) shown for confirmation.
+  useEffect(() => {
+    const patch: Partial<OnboardingDraft> = {};
+    if (draft.heightCm == null) patch.heightCm = 175;
+    if (draft.weightKg == null) patch.weightKg = 84;
+    if (Object.keys(patch).length > 0) update(patch);
+  }, []);
+  const heightCm = draft.heightCm ?? 175;
+  const weightKg = draft.weightKg ?? 84;
+  const ftIn = cmToFtIn(heightCm);
+  const heightLabel = metric ? String(Math.round(heightCm)) : `${ftIn.ft}′${ftIn.inches}″`;
+  const weightLabel = metric ? String(Math.round(weightKg)) : String(Math.round(kgToLb(weightKg)));
+  const lockRow = (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+      <Icon name="lock-outline" size={16} color={sc.evergreen} />
+      <Text style={t.caption}>Your data stays private.</Text>
+    </View>
   );
-  const [ftText, setFtText] = useState(String(initialFtIn.ft));
-  const [inText, setInText] = useState(String(initialFtIn.inches));
-  const [weightText, setWeightText] = useState(
-    draft.weightKg != null
-      ? String(draft.weightUnit === 'kg' ? draft.weightKg : kgToLb(draft.weightKg))
-      : '',
+  const ticks = (left: string, mid: string, right: string) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Text style={t.caption}>{left}</Text>
+      <Text style={t.caption}>{mid}</Text>
+      <Text style={t.caption}>{right}</Text>
+    </View>
   );
-
-  const setWeightFromText = (text: string, unit: 'kg' | 'lb') => {
-    setWeightText(text);
-    const value = Number.parseFloat(text);
-    update({
-      weightKg:
-        Number.isFinite(value) && value > 0 ? (unit === 'kg' ? value : lbToKg(value)) : null,
-    });
-  };
-
+  const cardHeader = (title: string) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={t.title}>{title}</Text>
+      <Text style={[t.caption, { color: sc.evergreen }]}>Tap number to type</Text>
+    </View>
+  );
   return (
     <>
-      <Text style={typography.h3}>Height</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip
-          label="cm"
-          selected={draft.heightUnit === 'cm'}
-          onPress={() => update({ heightUnit: 'cm' })}
-        />
-        <Chip
-          label="ft / in"
-          selected={draft.heightUnit === 'ftin'}
-          onPress={() => update({ heightUnit: 'ftin' })}
-        />
-      </View>
-      {draft.heightUnit === 'cm' ? (
-        <NumberField
-          label="Height"
-          suffix="cm"
-          value={heightText}
-          placeholder="e.g. 175"
-          onChangeText={(text) => {
-            setHeightText(text);
-            const value = Number.parseFloat(text);
-            update({ heightCm: Number.isFinite(value) && value > 0 ? value : null });
-          }}
-        />
-      ) : (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <NumberField
-              label="Feet"
-              suffix="ft"
-              value={ftText}
-              keyboardType="number-pad"
-              onChangeText={(text) => {
-                setFtText(text);
-                const ft = Number.parseInt(text, 10);
-                const inches = Number.parseInt(inText, 10);
-                if (Number.isFinite(ft) && Number.isFinite(inches))
-                  update({ heightCm: ftInToCm(ft, inches) });
-              }}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <NumberField
-              label="Inches"
-              suffix="in"
-              value={inText}
-              keyboardType="number-pad"
-              onChangeText={(text) => {
-                setInText(text);
-                const ft = Number.parseInt(ftText, 10);
-                const inches = Number.parseInt(text, 10);
-                if (Number.isFinite(ft) && Number.isFinite(inches))
-                  update({ heightCm: ftInToCm(ft, inches) });
-              }}
-            />
-          </View>
+      <SectionCard>
+        {cardHeader('Height')}
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'baseline', gap: 6 }}
+        >
+          <Text style={t.displayNum}>{heightLabel}</Text>
+          <Text style={t.bodyLg}>{metric ? 'cm' : 'ft / in'}</Text>
         </View>
-      )}
-      <Text style={typography.h3}>Current weight</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip
-          label="kg"
-          selected={draft.weightUnit === 'kg'}
-          onPress={() => {
-            update({ weightUnit: 'kg' });
-            if (draft.weightKg != null) setWeightText(String(draft.weightKg));
-          }}
+        <StitchSlider
+          accessibilityLabel="Height"
+          value={heightCm}
+          min={140}
+          max={210}
+          onValueChange={(heightCmNext) => update({ heightCm: Math.round(heightCmNext) })}
         />
-        <Chip
-          label="lb"
-          selected={draft.weightUnit === 'lb'}
-          onPress={() => {
-            update({ weightUnit: 'lb' });
-            if (draft.weightKg != null) setWeightText(String(kgToLb(draft.weightKg)));
-          }}
+        {ticks(metric ? '140 cm' : '4′7″', metric ? '175 cm' : '5′9″', metric ? '210 cm' : '6′11″')}
+      </SectionCard>
+      <SectionCard>
+        {cardHeader('Current weight')}
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'baseline', gap: 6 }}
+        >
+          <Text style={t.displayNum}>{weightLabel}</Text>
+          <Text style={t.bodyLg}>{metric ? 'kg' : 'lb'}</Text>
+        </View>
+        <StitchSlider
+          accessibilityLabel="Current weight"
+          value={weightKg}
+          min={40}
+          max={160}
+          onValueChange={(weightKgNext) => update({ weightKg: Math.round(weightKgNext) })}
         />
-      </View>
-      <NumberField
-        label="Weight"
-        suffix={draft.weightUnit}
-        value={weightText}
-        placeholder={draft.weightUnit === 'kg' ? 'e.g. 84' : 'e.g. 185'}
-        onChangeText={(text) => setWeightFromText(text, draft.weightUnit)}
-      />
+        {ticks(
+          metric ? '40 kg' : '88 lb',
+          metric ? '100 kg' : '220 lb',
+          metric ? '160 kg' : '353 lb',
+        )}
+      </SectionCard>
+      {lockRow}
     </>
   );
 }
@@ -1011,59 +1852,142 @@ function FoodPrefsStep(props: { draft: OnboardingDraft; update: StepProps['updat
     { value: 'kosher', label: 'Kosher' },
   ];
   const allergens = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Gluten', 'Shellfish', 'Soy', 'Fish'];
+  const [otherAllergen, setOtherAllergen] = useState('');
+  const [showOther, setShowOther] = useState(false);
   const toggle = <T,>(list: T[], value: T): T[] =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+  const dislikeTags = draft.dislikes
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean);
   return (
     <>
-      <Text style={typography.h3}>How you eat</Text>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {prefs.map((p) => (
-          <Chip
-            key={p.value}
-            label={p.label}
-            selected={draft.dietPrefs.includes(p.value)}
-            onPress={() => update({ dietPrefs: toggle(draft.dietPrefs, p.value) })}
+      <SectionCard>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            gap: 8,
+          }}
+        >
+          <Text style={t.title}>Dietary preferences</Text>
+          <Text style={t.caption}>Choose any</Text>
+        </View>
+        <ChipWrap>
+          {prefs.map((p) => (
+            <StitchChip
+              key={p.value}
+              label={p.label}
+              selected={draft.dietPrefs.includes(p.value)}
+              onPress={() => update({ dietPrefs: toggle(draft.dietPrefs, p.value) })}
+            />
+          ))}
+          <StitchChip
+            label="No preference"
+            selected={draft.dietPrefs.length === 0}
+            onPress={() => update({ dietPrefs: [] })}
           />
-        ))}
-      </View>
-      <Text style={typography.h3}>Allergies we must respect</Text>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {allergens.map((a) => (
-          <Chip
-            key={a}
-            label={a}
-            selected={draft.allergens.includes(a)}
-            onPress={() => update({ allergens: toggle(draft.allergens, a) })}
+        </ChipWrap>
+      </SectionCard>
+      <SectionCard>
+        <Text style={t.title}>Allergies</Text>
+        <ChipWrap>
+          {allergens.map((a) => (
+            <StitchChip
+              key={a}
+              label={a}
+              selected={draft.allergens.includes(a)}
+              onPress={() => update({ allergens: toggle(draft.allergens, a) })}
+            />
+          ))}
+          {draft.allergens
+            .filter((a) => !allergens.includes(a))
+            .map((a) => (
+              <StitchChip
+                key={a}
+                label={a}
+                selected
+                onPress={() => update({ allergens: toggle(draft.allergens, a) })}
+              />
+            ))}
+          <StitchChip label="+ Add other" tone="soft" onPress={() => setShowOther(!showOther)} />
+        </ChipWrap>
+        {showOther ? (
+          <StitchInput
+            value={otherAllergen}
+            onChangeText={setOtherAllergen}
+            placeholder="Type an allergy, then tap Add"
+            autoCapitalize="words"
           />
-        ))}
-      </View>
-      <NumberField
-        label="Foods you dislike (optional, comma separated)"
-        value={draft.dislikes}
-        onChangeText={(dislikes) => update({ dislikes })}
-        placeholder="e.g. mushrooms, olives"
-        keyboardType="default"
-      />
+        ) : null}
+        {showOther && otherAllergen.trim() ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${otherAllergen.trim()} allergy`}
+            onPress={() => {
+              update({ allergens: [...draft.allergens, otherAllergen.trim()] });
+              setOtherAllergen('');
+              setShowOther(false);
+            }}
+            style={{ alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' }}
+          >
+            <Text style={[t.labelLg, { color: sc.evergreen }]}>Add allergy</Text>
+          </Pressable>
+        ) : null}
+      </SectionCard>
+      <SectionCard>
+        <Text style={t.title}>Foods you dislike</Text>
+        <StitchInput
+          icon="magnify"
+          value={draft.dislikes}
+          onChangeText={(dislikes) => update({ dislikes })}
+          placeholder="Search a food"
+        />
+        {dislikeTags.length > 0 ? (
+          <ChipWrap>
+            {dislikeTags.map((tag) => (
+              <Pressable
+                key={tag}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${tag}`}
+                onPress={() =>
+                  update({ dislikes: dislikeTags.filter((d) => d !== tag).join(', ') })
+                }
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  borderRadius: 999,
+                  backgroundColor: sc.evergreenTint,
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={[t.labelSm, { color: onEvergreenSoft }]}>{tag}</Text>
+                <Text
+                  style={[t.labelSm, { color: onEvergreenSoft, fontFamily: 'Inter_600SemiBold' }]}
+                >
+                  ×
+                </Text>
+              </Pressable>
+            ))}
+          </ChipWrap>
+        ) : null}
+        <Text style={t.caption}>These foods will never appear in your plan.</Text>
+      </SectionCard>
     </>
   );
 }
 
 function HealthNotesStep(props: { draft: OnboardingDraft; update: StepProps['update'] }) {
   const { draft, update } = props;
-  const flags: { value: HealthFlag; title: string; subtitle: string }[] = [
-    {
-      value: 'pregnant_or_breastfeeding',
-      title: 'Pregnant or breastfeeding',
-      subtitle: 'We build a maintain plan and suggest checking with your doctor.',
-    },
-    { value: 't2_diabetes', title: 'Type 2 diabetes', subtitle: 'We keep carb guidance steadier.' },
-    {
-      value: 'thyroid',
-      title: 'Thyroid condition',
-      subtitle: 'Energy estimates can vary — we stay conservative.',
-    },
-    { value: 'pcos', title: 'PCOS', subtitle: 'Protein and fibre get extra emphasis.' },
-    { value: 'high_bp', title: 'High blood pressure', subtitle: 'We watch sodium in suggestions.' },
+  const flags: { value: HealthFlag; label: string }[] = [
+    { value: 't2_diabetes', label: 'Type 2 diabetes' },
+    { value: 'thyroid', label: 'Thyroid condition' },
+    { value: 'pcos', label: 'PCOS' },
+    { value: 'high_bp', label: 'High blood pressure' },
+    { value: 'pregnant_or_breastfeeding', label: 'Pregnant or breastfeeding' },
   ];
   const toggle = (value: HealthFlag) =>
     update({
@@ -1073,22 +1997,41 @@ function HealthNotesStep(props: { draft: OnboardingDraft; update: StepProps['upd
     });
   return (
     <>
-      {flags.map((f) => (
-        <OptionCard
-          key={f.value}
-          title={f.title}
-          subtitle={f.subtitle}
-          selected={draft.healthFlags.includes(f.value)}
-          onPress={() => toggle(f.value)}
+      <View
+        style={{
+          backgroundColor: sc.surface,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: sc.line,
+          overflow: 'hidden',
+        }}
+      >
+        {flags.map((f) => (
+          <CheckboxRow
+            key={f.value}
+            label={f.label}
+            checked={draft.healthFlags.includes(f.value)}
+            onPress={() => toggle(f.value)}
+          />
+        ))}
+        <CheckboxRow
+          label="None of these"
+          emphasized
+          last
+          checked={draft.healthFlags.length === 0}
+          onPress={() => update({ healthFlags: [] })}
         />
-      ))}
-      <ToggleRow
+      </View>
+      <InfoCard
+        message="NextMe gives general lifestyle guidance, not medical advice. If you have a medical condition, please check with your doctor before changing your diet."
+        caption="If pregnant or breastfeeding is selected, NextMe will not set a weight-loss target."
+      />
+      <StitchToggleRow
         label="I consent to NextMe using my health answers to build my plan"
         subtitle="Stored privately on your account. Delete any time. Required to continue."
         value={draft.healthConsent}
         onValueChange={(healthConsent) => update({ healthConsent })}
       />
-      <Disclaimer text="NextMe gives general wellness guidance, not medical advice. If you have a medical condition, check your plan with your clinician." />
     </>
   );
 }
@@ -1097,67 +2040,178 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
   const { draft, update } = props;
   const avatar = draft.avatar;
   const setAvatar = (patch: Partial<typeof avatar>) => update({ avatar: { ...avatar, ...patch } });
-  const bmiValue = draftBmi(draft) ?? 27;
+  const skinTones = [
+    '#F7DFD2',
+    '#ECC2A6',
+    '#D9A17C',
+    '#BE825A',
+    '#9E6542',
+    '#7A4B2E',
+    '#5B3622',
+    '#3D2315',
+  ];
   return (
     <>
-      <Silhouette avatar={avatar} bmiValue={bmiValue} size={180} />
-      <Text style={typography.h3}>Base</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip
-          label="Female"
-          selected={avatar.sexBase === 'f'}
-          onPress={() => setAvatar({ sexBase: 'f' })}
-        />
-        <Chip
-          label="Male"
-          selected={avatar.sexBase === 'm'}
-          onPress={() => setAvatar({ sexBase: 'm' })}
-        />
-      </View>
-      <Text style={typography.h3}>Skin tone</Text>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((tone) => (
-          <Pressable
-            key={tone}
-            accessibilityRole="button"
-            accessibilityLabel={`Skin tone ${tone + 1}`}
-            accessibilityState={{ selected: avatar.skinTone === tone }}
-            onPress={() => setAvatar({ skinTone: tone })}
+      <SectionCard>
+        <View
+          style={{
+            borderRadius: 12,
+            backgroundColor: sc.mist,
+            paddingVertical: 8,
+            alignItems: 'center',
+          }}
+        >
+          <Image
+            source={nowImage}
+            style={{ height: 176, width: 132 }}
+            resizeMode="contain"
+            accessibilityLabel="Your stylized 3D avatar"
+          />
+          <View
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              backgroundColor: skinToneColor(tone),
-              borderWidth: avatar.skinTone === tone ? 3 : 1,
-              borderColor: avatar.skinTone === tone ? c.evergreen : c.line,
+              width: 128,
+              height: 12,
+              borderRadius: 999,
+              backgroundColor: 'rgba(216,243,234,0.8)',
+              marginTop: -4,
             }}
           />
-        ))}
-      </View>
-      <Text style={typography.h3}>Clothing</Text>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {(['athletic', 'relaxed', 'modest'] as const).map((style) => (
-          <Chip
-            key={style}
-            label={style[0]!.toUpperCase() + style.slice(1)}
-            selected={avatar.clothing === style}
-            onPress={() => setAvatar({ clothing: style })}
+        </View>
+        <ChipWrap>
+          <StitchChip
+            label="Female base"
+            selected={avatar.sexBase === 'f'}
+            onPress={() => setAvatar({ sexBase: 'f' })}
           />
-        ))}
-      </View>
-      <ToggleRow
-        label="Hijab"
-        value={avatar.hijab}
-        onValueChange={(hijab) => setAvatar({ hijab })}
-      />
+          <StitchChip
+            label="Male base"
+            selected={avatar.sexBase === 'm'}
+            onPress={() => setAvatar({ sexBase: 'm' })}
+          />
+        </ChipWrap>
+      </SectionCard>
+      <SectionCard gap={8}>
+        <Text style={t.title}>Skin tone</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
+          {skinTones.map((tone, index) => (
+            <Pressable
+              key={tone}
+              accessibilityRole="button"
+              accessibilityLabel={`Skin tone ${index + 1}`}
+              accessibilityState={{ selected: avatar.skinTone === index }}
+              onPress={() => setAvatar({ skinTone: index })}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 999,
+                backgroundColor: tone,
+                borderWidth: avatar.skinTone === index ? 2 : 1,
+                borderColor: avatar.skinTone === index ? sc.evergreen : sc.line,
+              }}
+            />
+          ))}
+        </View>
+      </SectionCard>
+      <SectionCard gap={8}>
+        <Text style={t.title}>Body shape</Text>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {(['A', 'B', 'C', 'D', 'E'] as const).map((shape) => {
+            const selected = avatar.bodyShape === shape;
+            return (
+              <Pressable
+                key={shape}
+                accessibilityRole="button"
+                accessibilityLabel={`Shape ${shape}`}
+                accessibilityState={{ selected }}
+                onPress={() => setAvatar({ bodyShape: shape })}
+                style={{
+                  flex: 1,
+                  minHeight: 56,
+                  borderRadius: 12,
+                  paddingVertical: 8,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  borderWidth: selected ? 2 : 1,
+                  borderColor: selected ? sc.evergreen : sc.line,
+                  backgroundColor: selected ? 'rgba(216,243,234,0.6)' : sc.surface,
+                }}
+              >
+                <Icon name="human" size={20} color={selected ? sc.evergreen : sc.slate} />
+                <Text style={[t.caption, { color: selected ? sc.ink : sc.slate }]}>
+                  Shape {shape}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </SectionCard>
+      <SectionCard>
+        <Text style={t.title}>Clothing style</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['athletic', 'relaxed', 'modest'] as const).map((style) => (
+            <View key={style} style={{ flex: 1 }}>
+              <StitchChip
+                label={style[0]!.toUpperCase() + style.slice(1)}
+                minHeight={48}
+                selected={avatar.clothing === style}
+                onPress={() => setAvatar({ clothing: style })}
+              />
+            </View>
+          ))}
+        </View>
+        {avatar.clothing === 'modest' ? (
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderTopColor: sc.line,
+              paddingTop: 8,
+            }}
+          >
+            <StitchToggleRow
+              label="Include hijab"
+              value={avatar.hijab}
+              onValueChange={(hijab) => setAvatar({ hijab })}
+            />
+          </View>
+        ) : null}
+      </SectionCard>
       {!avatar.hijab ? (
-        <StepperRow
-          label="Hair style"
-          valueLabel={String(avatar.hair)}
-          onMinus={() => setAvatar({ hair: Math.max(0, avatar.hair - 1) })}
-          onPlus={() => setAvatar({ hair: Math.min(5, avatar.hair + 1) })}
-        />
+        <SectionCard gap={8}>
+          <Text style={t.title}>Hair style</Text>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {[0, 1, 2, 3, 4, 5].map((hair) => {
+              const selected = avatar.hair === hair;
+              return (
+                <Pressable
+                  key={hair}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hair style ${hair + 1}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => setAvatar({ hair })}
+                  style={{
+                    flex: 1,
+                    minHeight: 48,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: selected ? 2 : 1,
+                    borderColor: selected ? sc.evergreen : sc.line,
+                    backgroundColor: selected ? 'rgba(216,243,234,0.6)' : sc.surface,
+                  }}
+                >
+                  <Icon
+                    name="face-man-outline"
+                    size={20}
+                    color={selected ? sc.evergreen : sc.slate}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </SectionCard>
       ) : null}
+      <Text style={[t.caption, { textAlign: 'center' }]}>Face photo option coming soon.</Text>
     </>
   );
 }
@@ -1168,7 +2222,25 @@ function FutureBodyStep(props: {
   planResult: ReturnType<typeof computeOnboardingPlan>;
 }) {
   const { draft, today, planResult } = props;
-  const [stopIndex, setStopIndex] = useState(0);
+  const [split, setSplit] = useState(0.5);
+  const [hero, setHero] = useState({ width: 0, height: 360 });
+  const heroWidthRef = React.useRef(0);
+  const panResponder = React.useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          const width = heroWidthRef.current;
+          if (width > 0) setSplit(Math.min(0.85, Math.max(0.15, e.nativeEvent.locationX / width)));
+        },
+        onPanResponderMove: (e) => {
+          const width = heroWidthRef.current;
+          if (width > 0) setSplit(Math.min(0.85, Math.max(0.15, e.nativeEvent.locationX / width)));
+        },
+      }),
+    [],
+  );
   if (
     !planResult?.ok ||
     draft.weightKg == null ||
@@ -1177,55 +2249,192 @@ function FutureBodyStep(props: {
     !draft.activity ||
     draft.birthYear == null
   ) {
-    return <ErrorBox message="Finish the earlier steps so we can show your future body preview." />;
+    return (
+      <ErrorCard message="Finish the earlier steps so we can show your future body preview." />
+    );
   }
   const plan = planResult.plan;
-  const age = new Date(`${today}T00:00:00Z`).getUTCFullYear() - draft.birthYear;
-  const maintenance = tdee(
-    bmr({ sexForCalc: draft.sexForCalc, weightKg: draft.weightKg, heightCm: draft.heightCm, age }),
-    draft.activity,
+  const splitX = hero.width * split;
+  const timelineCell = (
+    label: string,
+    weightLabel: string | null,
+    variant: 'now' | 'locked' | 'goal',
+  ) => (
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 12,
+        padding: 8,
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor:
+          variant === 'goal' ? sc.evergreen : variant === 'now' ? evergreenSoft70 : sc.mist,
+        borderWidth: variant === 'locked' ? 1 : 0,
+        borderColor: sc.line,
+      }}
+    >
+      {variant === 'locked' ? (
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 999,
+            backgroundColor: '#EEFFBF',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="lock-outline" size={13} color={sc.ink} />
+        </View>
+      ) : null}
+      <Text
+        style={[
+          t.labelSm,
+          { color: variant === 'goal' ? '#FFFFFF' : variant === 'now' ? sc.evergreen : sc.slate },
+        ]}
+      >
+        {label}
+      </Text>
+      {weightLabel ? (
+        <Text style={[t.caption, { color: variant === 'goal' ? '#FFFFFF' : sc.ink }]}>
+          {weightLabel}
+        </Text>
+      ) : null}
+    </View>
   );
-  const projection = project({
-    startWeightKg: draft.weightKg,
-    targetWeightKg: plan.targetWeightKg,
-    planPaceKgPerWeek: plan.paceKgPerWeek,
-    tdeeKcal: maintenance,
-    weighIns: [],
-    intakeDays: [],
-    today,
-  });
-  const stops = [
-    { label: 'Now', date: today, weightKg: draft.weightKg },
-    ...projection.monthStops,
-    { label: 'Goal', date: plan.goalDate, weightKg: plan.targetWeightKg },
-  ];
-  const stop = stops[Math.min(stopIndex, stops.length - 1)] ?? stops[0]!;
   return (
     <>
-      <Silhouette
-        avatar={draft.avatar}
-        bmiValue={bmiOf(stop.weightKg, draft.heightCm)}
-        size={200}
-      />
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-        {stops.map((s, i) => (
-          <Chip
-            key={s.label}
-            label={s.label}
-            selected={stopIndex === i}
-            onPress={() => setStopIndex(i)}
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Compare Now and Goal body"
+        accessibilityValue={{ min: 15, max: 85, now: Math.round(split * 100) }}
+        onLayout={(e) => {
+          heroWidthRef.current = e.nativeEvent.layout.width;
+          setHero({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
+        }}
+        style={{
+          height: 360,
+          borderRadius: 20,
+          backgroundColor: sc.surface,
+          borderWidth: 1,
+          borderColor: sc.line,
+          overflow: 'hidden',
+        }}
+        {...panResponder.panHandlers}
+      >
+        <Image
+          source={goalImage}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100%',
+            height: '100%',
+            paddingVertical: 12,
+          }}
+          resizeMode="contain"
+          accessibilityLabel={`Goal ${formatWeight(plan.targetWeightKg, draft.weightUnit)} avatar`}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: splitX,
+            overflow: 'hidden',
+            backgroundColor: sc.surface,
+            borderRightWidth: 2,
+            borderRightColor: sc.lime,
+          }}
+        >
+          <Image
+            source={nowImage}
+            style={{ width: hero.width, height: hero.height, paddingVertical: 12 }}
+            resizeMode="contain"
+            accessibilityLabel={`Now ${formatWeight(draft.weightKg, draft.weightUnit)} avatar`}
           />
-        ))}
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            left: 12,
+            borderRadius: 999,
+            backgroundColor: 'rgba(255,255,255,0.95)',
+            borderWidth: 1,
+            borderColor: sc.line,
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+          }}
+        >
+          <Text style={t.labelSm}>Now · {formatWeight(draft.weightKg, draft.weightUnit)}</Text>
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            right: 12,
+            borderRadius: 999,
+            backgroundColor: sc.evergreen,
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+          }}
+        >
+          <Text style={[t.labelSm, { color: '#FFFFFF' }]}>
+            Goal · {formatWeight(plan.targetWeightKg, draft.weightUnit)}
+          </Text>
+        </View>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: splitX - 18,
+            marginTop: -18,
+            width: 36,
+            height: 36,
+            borderRadius: 999,
+            backgroundColor: sc.lime,
+            borderWidth: 2,
+            borderColor: sc.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            shadowColor: sc.ink,
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.18,
+            shadowRadius: 4,
+            elevation: 3,
+          }}
+        >
+          <Icon name="drag-vertical" size={18} color={sc.ink} />
+        </View>
       </View>
-      <InfoBox
-        tone="lime"
-        title={`${stop.label}: ${formatWeight(stop.weightKg, draft.weightUnit)}`}
-        message={
-          stop.label === 'Now'
-            ? 'This is your starting point. Every journey starts exactly here.'
-            : `Around ${formatDateLong(stop.date)} at your chosen pace. A motivational visualisation, not a prediction — real bodies change in their own way.`
-        }
-      />
+      <SectionCard>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {timelineCell('Now', formatWeight(draft.weightKg, draft.weightUnit), 'now')}
+          {timelineCell('Month 1', null, 'locked')}
+          {timelineCell('Month 3', null, 'locked')}
+          {timelineCell('Goal', formatWeight(plan.targetWeightKg, draft.weightUnit), 'goal')}
+        </View>
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
+        >
+          <Icon name="star-outline" size={16} color={sc.evergreen} />
+          <Text style={t.caption}>Unlock your full timeline with Premium</Text>
+        </View>
+      </SectionCard>
+      <View style={{ gap: 4, alignItems: 'center' }}>
+        <Text style={[t.title, { textAlign: 'center' }]}>
+          At a healthy pace, you&apos;ll reach your goal around {formatDateShort(plan.goalDate)}.
+        </Text>
+        <Text style={[t.caption, { textAlign: 'center' }]}>
+          A motivational projection based on your data. Real results vary.
+        </Text>
+      </View>
     </>
   );
 }
@@ -1238,11 +2447,11 @@ function AccountStep(props: StepProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmPending, setConfirmPending] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
 
   if (sessionEmail) {
     return (
-      <InfoBox
-        tone="lime"
+      <InfoCard
         title="You are signed in"
         message={`Signed in as ${sessionEmail}. Tap Continue to finish setting up.`}
       />
@@ -1250,7 +2459,7 @@ function AccountStep(props: StepProps) {
   }
   if (!isSupabaseConfigured || !supabase) {
     return (
-      <ErrorBox message="The app is not connected to Supabase yet (missing .env keys). Your answers are saved on this phone — add the keys, restart the app, and come back to this step." />
+      <ErrorCard message="The app is not connected to Supabase yet (missing .env keys). Your answers are saved on this phone — add the keys, restart the app, and come back to this step." />
     );
   }
   const client = supabase;
@@ -1308,75 +2517,163 @@ function AccountStep(props: StepProps) {
     }
   };
 
+  const plan = props.planResult?.ok ? props.planResult.plan : null;
+  const socialButton = (
+    label: string,
+    bg: string,
+    textColor: string,
+    borderWidth: number,
+    borderColor: string,
+    glyph: React.ReactNode,
+    onPress: () => void,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        minHeight: 52,
+        borderRadius: 14,
+        backgroundColor: bg,
+        borderWidth,
+        borderColor,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+      }}
+    >
+      {glyph}
+      <Text style={[t.labelLg, { color: textColor }]}>{label}</Text>
+    </Pressable>
+  );
+  const comingSoon = (provider: string) =>
+    setError(`${provider} sign-in is coming soon — please continue with email for now.`);
+
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip
-          label="Create account"
-          selected={authMode === 'signup'}
-          onPress={() => setAuthMode('signup')}
-        />
-        <Chip
-          label="Sign in"
-          selected={authMode === 'signin'}
-          onPress={() => setAuthMode('signin')}
-        />
+      <SectionCard>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Image
+            source={nowImage}
+            style={{ width: 48, height: 56, borderRadius: 12, backgroundColor: sc.mist }}
+            resizeMode="contain"
+            accessibilityLabel="Your avatar"
+          />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={t.caption}>Your personalised plan</Text>
+            <Text style={t.title}>
+              {plan
+                ? `${plan.dailyKcal.toLocaleString()} kcal · Goal ${formatDateShort(plan.goalDate)}`
+                : 'Your plan is ready to save'}
+            </Text>
+          </View>
+        </View>
+      </SectionCard>
+      <View style={{ gap: 16 }}>
+        {socialButton(
+          'Continue with Apple',
+          sc.ink,
+          '#FFFFFF',
+          0,
+          sc.ink,
+          <Icon name="apple" size={20} color="#FFFFFF" />,
+          () => comingSoon('Apple'),
+        )}
+        {socialButton(
+          'Continue with Google',
+          sc.surface,
+          sc.ink,
+          1,
+          sc.line,
+          <Text style={[t.title, { color: sc.evergreen }]}>G</Text>,
+          () => comingSoon('Google'),
+        )}
+        {socialButton(
+          'Continue with email',
+          'transparent',
+          sc.evergreen,
+          2,
+          sc.evergreen,
+          <Icon name="email-outline" size={20} color={sc.evergreen} />,
+          () => setShowEmailForm(true),
+        )}
       </View>
-      {confirmPending ? (
+      {showEmailForm || authMode === 'signin' ? (
         <>
-          <InfoBox
-            tone="lime"
-            title="Check your email"
-            message={`We sent a confirmation link to ${email.trim()}. Open it, then come back here and sign in — your plan answers are saved on this phone.`}
-          />
-          <SecondaryButton
-            label="I have confirmed — sign in"
-            onPress={() => {
-              setConfirmPending(false);
-              setAuthMode('signin');
-            }}
-          />
-        </>
-      ) : (
-        <>
-          {authMode === 'signup' ? (
-            <NumberField
-              label="Your name (optional)"
-              value={draft.displayName}
-              onChangeText={(displayName) => update({ displayName })}
-              placeholder="e.g. Sam"
-              keyboardType="default"
-              autoCapitalize="words"
+          <ChipWrap>
+            <StitchChip
+              label="Create account"
+              minHeight={48}
+              selected={authMode === 'signup'}
+              onPress={() => setAuthMode('signup')}
             />
-          ) : null}
-          <NumberField
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            keyboardType="email-address"
-          />
-          <NumberField
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'}
-            keyboardType="default"
-            secureTextEntry={!showPassword}
-          />
-          <ToggleRow label="Show password" value={showPassword} onValueChange={setShowPassword} />
-          {error ? <ErrorBox message={error} /> : null}
-          <PrimaryButton
-            label={busy ? 'Please wait…' : authMode === 'signup' ? 'Create my account' : 'Sign in'}
-            onPress={() => void submit()}
-            disabled={busy}
-          />
-          <Text style={[typography.caption, { color: c.slate }]}>
-            By continuing you agree to the terms and privacy policy (published before launch).
-            NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
-          </Text>
+            <StitchChip
+              label="Sign in"
+              minHeight={48}
+              selected={authMode === 'signin'}
+              onPress={() => setAuthMode('signin')}
+            />
+          </ChipWrap>
+          {confirmPending ? (
+            <>
+              <InfoCard
+                title="Check your email"
+                message={`We sent a confirmation link to ${email.trim()}. Open it, then come back here and sign in — your plan answers are saved on this phone.`}
+              />
+              <SecondaryButton
+                label="I have confirmed — sign in"
+                onPress={() => {
+                  setConfirmPending(false);
+                  setAuthMode('signin');
+                }}
+              />
+            </>
+          ) : (
+            <>
+              {authMode === 'signup' ? (
+                <StitchInput
+                  label="What should we call you?"
+                  value={draft.displayName}
+                  onChangeText={(displayName) => update({ displayName })}
+                  placeholder="e.g. Sam"
+                  autoCapitalize="words"
+                />
+              ) : null}
+              <StitchInput
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                keyboardType="email-address"
+              />
+              <StitchInput
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                placeholder={authMode === 'signup' ? 'At least 8 characters' : 'Your password'}
+                secureTextEntry={!showPassword}
+              />
+              <StitchToggleRow
+                label="Show password"
+                value={showPassword}
+                onValueChange={setShowPassword}
+              />
+              <PrimaryButton
+                label={
+                  busy ? 'Please wait…' : authMode === 'signup' ? 'Create my account' : 'Sign in'
+                }
+                onPress={() => void submit()}
+                disabled={busy}
+              />
+            </>
+          )}
         </>
-      )}
+      ) : null}
+      {error ? <ErrorCard message={error} /> : null}
+      <Text style={[t.caption, { textAlign: 'center' }]}>
+        NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
+      </Text>
     </>
   );
 }
