@@ -14,6 +14,7 @@ import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -24,6 +25,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
+import { MealThumb } from '../meals/mealImages';
 import { useBottomInset } from '../../lib/theme';
 import { c, card, limeSoft } from '../today/components';
 import { SEED_MEALS } from '../today/mealCatalogue';
@@ -38,6 +40,8 @@ const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 export function LogSheet(props: {
   visible: boolean;
   view: TodayView;
+  /** Guest mode: AI actions need a free account — show lock hints up front. */
+  guestMode?: boolean;
   photoLeft: number | null;
   menuLeft: number | null;
   onClose: () => void;
@@ -50,6 +54,7 @@ export function LogSheet(props: {
   const bottomInset = useBottomInset();
   const [slot, setSlot] = useState<MealSlot>(props.view.next?.slot ?? 'lunch');
   const [text, setText] = useState('');
+  const [micHint, setMicHint] = useState(false);
   const favourites = useTodayStore((s) => s.favourites);
   const days = useTodayStore((s) => s.days);
   const recents = Object.values(days)
@@ -141,8 +146,32 @@ export function LogSheet(props: {
                   returnKeyType="done"
                   onSubmitEditing={() => text.trim() && props.onText(text.trim(), slot)}
                 />
-                <Icon name="microphone-outline" size={22} color={c.slate} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Voice input"
+                  onPress={() => setMicHint(true)}
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="microphone-outline" size={22} color={c.slate} />
+                </Pressable>
               </View>
+              {micHint ? (
+                <Text style={t.caption}>Voice logging is coming soon — type it for now.</Text>
+              ) : null}
+              {props.guestMode ? (
+                <View style={styles.guestHint}>
+                  <Icon name="lock-outline" size={16} color={c.evergreen} />
+                  <Text style={[t.caption, { flex: 1 }]}>
+                    AI text, photo and menu logging need a free account. Recents, favourites and
+                    water below work without one — any time of day.
+                  </Text>
+                </View>
+              ) : null}
               {text.trim() ? (
                 <Pressable
                   accessibilityRole="button"
@@ -150,7 +179,9 @@ export function LogSheet(props: {
                   onPress={() => props.onText(text.trim(), slot)}
                   style={styles.primaryButton}
                 >
-                  <Text style={t.labelLg}>Log by text</Text>
+                  <Text style={t.labelLg}>
+                    {props.guestMode ? 'Log by text · free account' : 'Log by text'}
+                  </Text>
                 </Pressable>
               ) : null}
               <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -163,9 +194,11 @@ export function LogSheet(props: {
                   <Icon name="camera-outline" size={28} color={c.evergreen} />
                   <Text style={t.labelLg}>Take a photo</Text>
                   <Text style={t.caption}>
-                    {props.photoLeft == null
-                      ? 'Unlimited with Premium'
-                      : `${props.photoLeft} free photos left today`}
+                    {props.guestMode
+                      ? 'Free account needed'
+                      : props.photoLeft == null
+                        ? 'Unlimited with Premium'
+                        : `${props.photoLeft} free photos left today`}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -177,9 +210,11 @@ export function LogSheet(props: {
                   <Icon name="book-open-variant" size={28} color={c.evergreen} />
                   <Text style={t.labelLg}>Scan a menu</Text>
                   <Text style={t.caption}>
-                    {props.menuLeft == null
-                      ? 'Unlimited with Premium'
-                      : `${props.menuLeft} free scan left this week`}
+                    {props.guestMode
+                      ? 'Free account needed'
+                      : props.menuLeft == null
+                        ? 'Unlimited with Premium'
+                        : `${props.menuLeft} free scan left this week`}
                   </Text>
                 </Pressable>
               </View>
@@ -188,6 +223,7 @@ export function LogSheet(props: {
                   <Text style={t.title}>Recent</Text>
                   {recents.map((log) => (
                     <View key={log.id} style={styles.quickRow}>
+                      <MealThumb recipeId={log.recipeId} name={log.items[0]?.name} size={48} />
                       <View style={{ flex: 1 }}>
                         <Text style={t.body}>{log.items[0]?.name}</Text>
                         <Text style={t.caption}>
@@ -220,6 +256,7 @@ export function LogSheet(props: {
                   <Text style={t.title}>Favourites</Text>
                   {favMeals.map((meal) => (
                     <View key={meal.id} style={styles.quickRow}>
+                      <MealThumb id={meal.id} name={meal.title} size={48} />
                       <View style={{ flex: 1 }}>
                         <Text style={t.body}>{meal.title}</Text>
                         <Text style={t.caption}>
@@ -322,9 +359,7 @@ export function AiResultSheet(props: {
               </View>
               {items.map((item, idx) => (
                 <View key={`${item.name}-${idx}`} style={styles.itemRow}>
-                  <View style={styles.itemIcon}>
-                    <Icon name="silverware-fork-knife" size={20} color={c.evergreen} />
-                  </View>
+                  <MealThumb name={item.name} size={48} radius={12} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={t.body}>{item.name}</Text>
                     <Text style={t.caption}>
@@ -421,10 +456,12 @@ export function CameraCapture(props: {
 }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
 
   const process = async (uri: string) => {
     setBusy(true);
+    setCameraError(null);
     try {
       const resized = await ImageManipulator.manipulateAsync(
         uri,
@@ -432,23 +469,35 @@ export function CameraCapture(props: {
         { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true },
       );
       if (resized.base64) props.onCapture(resized.base64, resized.uri);
+      else setCameraError('That photo could not be read. Try again or upload another.');
+    } catch {
+      setCameraError('That photo could not be read. Try again or upload another.');
     } finally {
       setBusy(false);
     }
   };
 
   const shoot = async () => {
-    const photo = await cameraRef.current?.takePictureAsync({ quality: 0.85 });
-    if (photo?.uri) await process(photo.uri);
+    try {
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.85 });
+      if (photo?.uri) await process(photo.uri);
+      else setCameraError('Camera did not capture. Try again or upload a photo.');
+    } catch {
+      setCameraError('Camera did not capture. Try again or upload a photo.');
+    }
   };
 
   const pick = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
-    const asset = result.assets?.[0];
-    if (asset?.uri) await process(asset.uri);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      const asset = result.assets?.[0];
+      if (asset?.uri) await process(asset.uri);
+    } catch {
+      setCameraError('Photo library could not be opened. Try the camera instead.');
+    }
   };
 
   return (
@@ -466,11 +515,20 @@ export function CameraCapture(props: {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Allow camera access"
-              onPress={() => void requestPermission()}
+              onPress={() =>
+                permission && !permission.canAskAgain
+                  ? void Linking.openSettings()
+                  : void requestPermission()
+              }
               style={[styles.primaryButton, { paddingHorizontal: 24 }]}
             >
-              <Text style={t.labelLg}>Allow camera</Text>
+              <Text style={t.labelLg}>
+                {permission && !permission.canAskAgain ? 'Open settings' : 'Allow camera'}
+              </Text>
             </Pressable>
+            <Text style={[t.caption, { color: '#FFFFFF', textAlign: 'center' }]}>
+              Or use Upload photo below — no camera needed.
+            </Text>
           </View>
         )}
         <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
@@ -499,6 +557,13 @@ export function CameraCapture(props: {
             </View>
             <Text style={[t.body, { color: '#FFFFFF', textAlign: 'center' }]}>{props.hint}</Text>
           </View>
+          {cameraError ? (
+            <View style={{ alignItems: 'center', paddingHorizontal: 20, paddingBottom: 8 }}>
+              <View style={styles.contextPill}>
+                <Text style={[t.labelSm, { color: '#FFFFFF' }]}>{cameraError}</Text>
+              </View>
+            </View>
+          ) : null}
           <View style={styles.cameraBottom}>
             <Pressable
               accessibilityRole="button"
@@ -680,6 +745,80 @@ export function AiFailureSheet(props: {
   );
 }
 
+/** Guest gate for AI logging: a proper top sheet (never an inline card
+ *  behind the quick-log modal — that stacking made taps look dead). */
+export function GuestAiPromptSheet(props: {
+  visible: boolean;
+  onClose: () => void;
+  onCreateAccount: () => void;
+}) {
+  const bottomInset = useBottomInset();
+  return (
+    <Modal
+      visible={props.visible}
+      transparent
+      animationType="slide"
+      onRequestClose={props.onClose}
+    >
+      <View style={styles.backdrop}>
+        <View style={styles.contextRow}>
+          <View style={styles.contextPill}>
+            <Text style={[t.labelSm, { color: '#FFFFFF' }]}>AI logging</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={props.onClose}
+            style={styles.closeCircle}
+          >
+            <Icon name="close" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
+        <View style={[styles.sheet, { gap: 12, paddingBottom: 24 + bottomInset }]}>
+          <View style={styles.handle} />
+          <Text style={[t.headline, { fontSize: 22, lineHeight: 28 }]}>
+            Create a free account to use AI logging
+          </Text>
+          <Text style={t.bodySlate}>
+            AI text, photo and menu logging run on your account quota, so they need a free
+            account. Your guest plan and logs move over — nothing is lost.
+          </Text>
+          {[
+            'Back up your plan online — never lose your progress',
+            'Snap a photo, we estimate the calories',
+            'Your streak and future body stay safe and in sync',
+          ].map((benefit) => (
+            <View key={benefit} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <Icon name="check-circle" size={18} color={c.evergreen} />
+              <Text style={[t.body, { flex: 1 }]}>{benefit}</Text>
+            </View>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create free account"
+            onPress={props.onCreateAccount}
+            style={styles.primaryButton}
+          >
+            <Text style={t.labelLg}>Create free account</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Not now"
+            onPress={props.onClose}
+            style={styles.textButton}
+          >
+            <Text style={[t.labelSm, { color: c.evergreen }]}>Not now</Text>
+          </Pressable>
+          <Text style={[t.caption, { textAlign: 'center' }]}>
+            One-tap meals, recents, water and weigh-ins keep working without an account — any
+            time of day.
+          </Text>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function LoadingOverlay(props: { label: string }) {
   return (
     <View style={styles.loadingOverlay} accessibilityLiveRegion="polite">
@@ -778,6 +917,15 @@ const styles = StyleSheet.create({
     backgroundColor: c.evergreenTint,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  guestHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: c.evergreenTint,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   waterButton: {
     minHeight: 52,

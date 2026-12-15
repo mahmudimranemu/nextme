@@ -28,10 +28,12 @@ import {
   AiFailureSheet,
   AiResultSheet,
   CameraCapture,
+  GuestAiPromptSheet,
   LimitSheet,
   LoadingOverlay,
   LogSheet,
 } from '../../src/features/logging/components';
+import { MealThumb } from '../../src/features/meals/mealImages';
 import { RemindersSettings } from '../../src/features/today/RemindersSettings';
 import {
   c,
@@ -334,9 +336,12 @@ export default function TodayScreen() {
         { backgroundColor: '#E8F8F2', borderColor: 'rgba(31,111,92,0.2)' },
       ]}
     >
-      <View style={[styles.bannerIcon, { backgroundColor: c.surface, borderRadius: 12 }]}>
-        <Icon name="egg-outline" size={20} color={c.evergreen} />
-      </View>
+      <MealThumb
+        id={view.suggestion?.candidate.id}
+        name={view.suggestion?.candidate.title}
+        size={44}
+        radius={12}
+      />
       <Text style={[t.body, { color: '#00382C', flex: 1 }]}>
         {view.next.tomorrow
           ? `Tomorrow's ${SLOT_LABELS[view.next.slot].toLowerCase()} is ready`
@@ -376,43 +381,6 @@ export default function TodayScreen() {
         {view.pendingCount > 0 && view.online ? (
           <Text style={t.caption}>Syncing {view.pendingCount} change(s)…</Text>
         ) : null}
-        {guestAiPrompt ? (
-          <View style={[card, { gap: 10, backgroundColor: c.evergreenTint }]}>
-            <Text style={t.title}>Create a free account to use AI logging</Text>
-            <Text style={t.body}>
-              AI text, photo and menu logging run on your account quota, so they need a free
-              account. Your guest plan and logs move over — nothing is lost. One-tap meals, water
-              and weigh-ins keep working without one.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Create free account"
-              onPress={() => {
-                setGuestAiPrompt(false);
-                beginGuestSignup();
-                router.replace('/(onboarding)');
-              }}
-              style={{
-                minHeight: 52,
-                borderRadius: 14,
-                backgroundColor: c.evergreen,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={[t.labelLg, { color: '#FFFFFF' }]}>Create free account</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Not now"
-              onPress={() => setGuestAiPrompt(false)}
-              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text style={[t.labelLg, { color: c.evergreen }]}>Not now</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
         {notice ? (
           <Pressable
             accessibilityRole="button"
@@ -679,6 +647,7 @@ export default function TodayScreen() {
       <LogSheet
         visible={logOpen}
         view={view}
+        guestMode={view.guestMode}
         photoLeft={photoQ.left}
         menuLeft={menuQ.left}
         onClose={() => setLogOpen(false)}
@@ -809,6 +778,15 @@ export default function TodayScreen() {
         onRetake={() => {
           setAiFailure(null);
           setCameraMode('photo');
+        }}
+      />
+      <GuestAiPromptSheet
+        visible={guestAiPrompt}
+        onClose={() => setGuestAiPrompt(false)}
+        onCreateAccount={() => {
+          setGuestAiPrompt(false);
+          beginGuestSignup();
+          router.replace('/(onboarding)');
         }}
       />
       {aiBusy ? <LoadingOverlay label={aiBusy} /> : null}

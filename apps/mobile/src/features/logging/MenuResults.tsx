@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
+import { MealThumb } from '../meals/mealImages';
 import { c, card, limeSoft, onOverSoft, overSoft } from '../today/components';
 
 // E2 menu scan results: top 3 picks, moderation (collapsed), not-today with
@@ -23,11 +24,14 @@ function DishCard(props: {
   return (
     <View style={[card, props.muted && { opacity: 0.75 }, { gap: 6 }]}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-        {props.rank ? (
-          <View style={styles.rankBadge}>
-            <Text style={[t.labelSm, { color: '#FFFFFF' }]}>{props.rank}</Text>
-          </View>
-        ) : null}
+        <View>
+          <MealThumb name={dish.name} size={56} radius={12} />
+          {props.rank ? (
+            <View style={[styles.rankBadge, { position: 'absolute', top: -6, left: -6 }]}>
+              <Text style={[t.labelSm, { color: '#FFFFFF' }]}>{props.rank}</Text>
+            </View>
+          ) : null}
+        </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={t.body}>{dish.name}</Text>
           <Text style={t.caption}>

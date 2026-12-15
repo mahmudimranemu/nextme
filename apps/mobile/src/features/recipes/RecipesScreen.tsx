@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
+import { MealHero, MealThumb } from '../meals/mealImages';
 import { c, card, limeSoft } from '../today/components';
 import { newId, useTodayStore } from '../today/store';
 import { useToday } from '../today/useToday';
@@ -184,9 +185,7 @@ export default function RecipesScreen() {
                 }
                 style={[card, { flexDirection: 'row', gap: 12, alignItems: 'center' }]}
               >
-                <View style={styles.recipeIcon}>
-                  <Icon name="silverware-fork-knife" size={24} color={c.evergreen} />
-                </View>
+                <MealThumb id={recipe.id} name={recipe.title} size={64} radius={14} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={t.body}>{recipe.title}</Text>
                   <Text style={t.caption}>
@@ -245,9 +244,7 @@ export default function RecipesScreen() {
                   />
                 </Pressable>
               </View>
-              <View style={[card, { alignItems: 'center', paddingVertical: 28 }]}>
-                <Icon name="silverware-fork-knife" size={56} color={c.evergreen} />
-              </View>
+              <MealHero id={detail.id} name={detail.title} height={240} />
               <Text style={[t.headline, { fontSize: 24, lineHeight: 30 }]}>{detail.title}</Text>
               <Text style={t.bodySlate}>
                 {detail.timeMin} min · {detail.difficulty}

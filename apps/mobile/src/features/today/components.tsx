@@ -15,6 +15,7 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'rea
 import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
+import { MealHero, MealThumb } from '../meals/mealImages';
 import type { SeedMeal } from './mealCatalogue';
 import type { TodayView } from './useToday';
 
@@ -109,14 +110,17 @@ export function NextMealCard(props: {
           ) : null}
         </View>
       </View>
-      <View>
-        <Text style={[t.title, { color: '#FFFFFF' }]}>{props.meal.title}</Text>
-        <Text style={[t.body, { color: 'rgba(255,255,255,0.9)', marginTop: 4 }]}>
-          ≈{props.meal.kcal} kcal · {props.meal.proteinG} g protein
-          {props.tomorrow
-            ? ' · planned for tomorrow'
-            : ` · fits your ${props.kcalLeft.toLocaleString()} kcal left`}
-        </Text>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <MealThumb id={props.meal.id} name={props.meal.title} size={76} radius={16} />
+        <View style={{ flex: 1 }}>
+          <Text style={[t.title, { color: '#FFFFFF' }]}>{props.meal.title}</Text>
+          <Text style={[t.body, { color: 'rgba(255,255,255,0.9)', marginTop: 4 }]}>
+            ≈{props.meal.kcal} kcal · {props.meal.proteinG} g protein
+            {props.tomorrow
+              ? ' · planned for tomorrow'
+              : ` · fits your ${props.kcalLeft.toLocaleString()} kcal left`}
+          </Text>
+        </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pressable
@@ -423,10 +427,27 @@ export function TimelineCard(props: { view: TodayView; onEntry: (entry: FoodLogE
             onPress={() => entry && props.onEntry(entry)}
             style={[styles.timelineRow, idx > 0 && { borderTopWidth: 1, borderTopColor: c.line }]}
           >
-            <Text style={[t.body, isCurrent && { fontFamily: 'Inter_500Medium' }]}>
-              {SLOT_LABELS[meal.slot]}
-              {entry ? ' ✓' : isCurrent ? ' (current)' : ''}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+              {entry ? (
+                <MealThumb
+                  recipeId={entry.recipeId}
+                  name={entry.items[0]?.name}
+                  size={40}
+                  radius={10}
+                />
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={[t.body, isCurrent && { fontFamily: 'Inter_500Medium' }]}>
+                  {SLOT_LABELS[meal.slot]}
+                  {entry ? ' ✓' : isCurrent ? ' (current)' : ''}
+                </Text>
+                {entry?.items[0]?.name ? (
+                  <Text style={t.caption} numberOfLines={1}>
+                    {entry.items[0].name}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
             <Text style={t.bodySlate}>
               {entry
                 ? `${entry.totalKcal} kcal`
@@ -527,9 +548,7 @@ export function ChangeMealSheet(props: {
       style={[styles.optionCard, lockedCard && { opacity: 0.4 }]}
       accessibilityElementsHidden={lockedCard}
     >
-      <View style={styles.optionThumb}>
-        <Icon name="silverware-fork-knife" size={26} color={c.evergreen} />
-      </View>
+      <MealThumb id={alt.candidate.id} name={alt.candidate.title} size={64} radius={12} />
       <View style={{ flex: 1, gap: 2 }}>
         {alt.label ? (
           <View
@@ -948,8 +967,12 @@ export function EntryDetail(props: {
     <Modal visible animationType="slide" onRequestClose={props.onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.mist }} edges={['bottom']}>
         <ScrollView>
-          <View style={styles.entryHero}>
-            <Icon name="silverware-fork-knife" size={72} color={c.evergreen} />
+          <MealHero
+            recipeId={draft.recipeId}
+            name={item?.name}
+            height={224}
+            style={{ borderRadius: 0 }}
+          >
             <View style={styles.entryHeroButtons}>
               <Pressable
                 accessibilityRole="button"
@@ -973,7 +996,7 @@ export function EntryDetail(props: {
                 />
               </Pressable>
             </View>
-          </View>
+          </MealHero>
           <View style={{ padding: 20, marginTop: -20, gap: 16 }}>
             <View style={[card, { gap: 12 }]}>
               <View style={{ gap: 4 }}>
