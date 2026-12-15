@@ -144,6 +144,55 @@ export function defaultDraft(): OnboardingDraft {
   };
 }
 
+// ---------- avatar base (B13, derived from B2 sex — Imran, 15 Dec 2026) ----------
+// B13 has no Female/Male toggle: the base follows the sex chosen on B2.
+// "Prefer not to say" (unspecified) keeps whatever base the draft already
+// has (fresh drafts default to 'f') and shows no toggle either.
+export type AvatarBase = AvatarConfig['sexBase'];
+
+export function avatarBaseForSex(
+  sexForCalc: SexForCalc | null,
+  currentBase: AvatarBase = 'f',
+): AvatarBase {
+  if (sexForCalc === 'male') return 'm';
+  if (sexForCalc === 'female') return 'f';
+  return currentBase;
+}
+
+/** Hijab is only offered for the female base. */
+export function hijabAvailable(sexForCalc: SexForCalc | null, avatar: AvatarConfig): boolean {
+  return avatarBaseForSex(sexForCalc, avatar.sexBase) === 'f';
+}
+
+/**
+ * Make an avatar config consistent with the B2 sex answer: base derived
+ * from sex, hijab cleared for the male base, hair clamped to the option
+ * range. Safe on old saved configs (unknown/missing fields fall back to
+ * defaults instead of crashing resume).
+ */
+export function normalizeAvatarForSex(
+  avatar: Partial<AvatarConfig> | null | undefined,
+  sexForCalc: SexForCalc | null,
+): AvatarConfig {
+  const fallback = defaultDraft().avatar;
+  const merged: AvatarConfig = { ...fallback, ...(avatar ?? {}) };
+  const sexBase = avatarBaseForSex(sexForCalc, merged.sexBase === 'm' ? 'm' : 'f');
+  return {
+    ...merged,
+    sexBase,
+    hijab: sexBase === 'f' ? Boolean(merged.hijab) : false,
+    hair: Math.min(5, Math.max(0, Math.round(merged.hair ?? fallback.hair))),
+  };
+}
+
+/** Draft with its avatar normalised against its own B2 sex answer. */
+export function normalizeDraftAvatar(draft: OnboardingDraft): OnboardingDraft {
+  return { ...draft, avatar: normalizeAvatarForSex(draft.avatar, draft.sexForCalc) };
+}
+
+/** The six B13 hair styles (Stitch face…face_6), index = avatar.hair. */
+export const HAIR_STYLES = ['Bald', 'Buzz cut', 'Short', 'Curly', 'Wavy', 'Long'] as const;
+
 // ---------- unit conversions (display only; storage is metric) ----------
 export const kgToLb = (kg: number): number => Math.round(kg * 2.20462 * 10) / 10;
 export const lbToKg = (lb: number): number => Math.round((lb / 2.20462) * 10) / 10;
@@ -417,7 +466,7 @@ export function draftToProfileRow(
       schedule: draft.schedule,
     },
     plan,
-    avatar: draft.avatar,
+    avatar: normalizeAvatarForSex(draft.avatar, draft.sexForCalc),
     consents: {
       healthData: opts.nowIso,
       analytics: draft.analyticsConsent,

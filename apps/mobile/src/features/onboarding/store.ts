@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GUEST_USER_ID,
   defaultDraft,
+  normalizeDraftAvatar,
   normalizeOnboardingStepId,
   type OnboardingDraft,
   type OnboardingStepId,
@@ -49,7 +50,11 @@ export const useOnboardingStore = create<OnboardingState>()(
       completedForUserId: null,
       guestMode: false,
       guestDraft: null,
-      update: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
+      // Avatar base derives from the B2 sex answer (no B13 toggle): every
+      // patch re-normalises it, so going back and changing sex updates the
+      // base and clears hijab for the male base.
+      update: (patch) =>
+        set((s) => ({ draft: normalizeDraftAvatar({ ...s.draft, ...patch }) })),
       goToStep: (stepId) => set((s) => ({ draft: { ...s.draft, stepId } })),
       resetDraft: () =>
         set((s) =>
@@ -107,9 +112,15 @@ export const useOnboardingStore = create<OnboardingState>()(
         return {
           ...current,
           ...saved,
-          draft: { ...draft, stepId: normalizeOnboardingStepId(draft.stepId) },
+          draft: normalizeDraftAvatar({
+            ...draft,
+            stepId: normalizeOnboardingStepId(draft.stepId),
+          }),
           guestDraft: guestDraft
-            ? { ...guestDraft, stepId: normalizeOnboardingStepId(guestDraft.stepId) }
+            ? normalizeDraftAvatar({
+                ...guestDraft,
+                stepId: normalizeOnboardingStepId(guestDraft.stepId),
+              })
             : null,
         };
       },

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  HAIR_STYLES,
+  avatarBaseForSex,
   computeOnboardingPlan,
   defaultDraft,
+  hijabAvailable,
+  normalizeAvatarForSex,
+  normalizeDraftAvatar,
   draftToProfileRow,
   effectiveGoalType,
   firstIncompleteStep,
@@ -150,5 +155,43 @@ describe('M2 draft helpers', () => {
       dietPrefs: ['halal'],
     });
     expect(row.consents.healthData).toBe('2027-01-04T09:00:00.000Z');
+  });
+});
+
+describe('B13 avatar base derives from B2 sex (no toggle)', () => {
+  it('male → m, female → f, unspecified keeps current base', () => {
+    expect(avatarBaseForSex('male')).toBe('m');
+    expect(avatarBaseForSex('female')).toBe('f');
+    expect(avatarBaseForSex('unspecified', 'm')).toBe('m');
+    expect(avatarBaseForSex('unspecified', 'f')).toBe('f');
+    expect(avatarBaseForSex(null)).toBe('f');
+  });
+
+  it('hijab only available for female base; cleared when sex changes to male', () => {
+    const female = { ...defaultDraft().avatar, sexBase: 'f' as const, hijab: true };
+    expect(hijabAvailable('female', female)).toBe(true);
+    expect(hijabAvailable('male', female)).toBe(false);
+    const asMale = normalizeAvatarForSex(female, 'male');
+    expect(asMale.sexBase).toBe('m');
+    expect(asMale.hijab).toBe(false);
+    const backToFemale = normalizeAvatarForSex(asMale, 'female');
+    expect(backToFemale.sexBase).toBe('f');
+    expect(backToFemale.hijab).toBe(false); // not silently re-enabled
+  });
+
+  it('old saved configs normalise without crashing; hair clamped', () => {
+    expect(normalizeAvatarForSex(undefined, 'male').sexBase).toBe('m');
+    expect(normalizeAvatarForSex({ hair: 99 }, 'female').hair).toBe(5);
+    expect(normalizeAvatarForSex({ hair: -2 }, 'female').hair).toBe(0);
+    const draft = normalizeDraftAvatar({
+      ...samDraft(),
+      avatar: { ...defaultDraft().avatar, sexBase: 'f', hijab: true },
+    });
+    expect(draft.avatar).toMatchObject({ sexBase: 'm', hijab: false });
+  });
+
+  it('six distinct named hair styles', () => {
+    expect(HAIR_STYLES).toHaveLength(6);
+    expect(new Set(HAIR_STYLES).size).toBe(6);
   });
 });

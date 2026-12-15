@@ -1,6 +1,8 @@
 import { palette } from '../../src/lib/theme';
 import {
+  HAIR_STYLES,
   ONBOARDING_STEPS,
+  avatarBaseForSex,
   bmiBand,
   bmr,
   cmToFtIn,
@@ -31,7 +33,7 @@ import { Disclaimer, MacroBar, PrimaryButton, SecondaryButton } from '@nextme/ui
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Line, Path } from 'react-native-svg';
 import { hasCompletedProfile, saveProfileRow } from '../../src/data/profileRepository';
 import { isSupabaseConfigured, supabase } from '../../src/data/supabaseClient';
 import { useSession } from '../../src/features/auth/useSession';
@@ -2088,9 +2090,68 @@ function HealthNotesStep(props: { draft: OnboardingDraft; update: StepProps['upd
   );
 }
 
+/**
+ * Distinct hair-style icons (Imran: "all hair style is looking same").
+ * Each style is a different silhouette at chip size: bald (shine only),
+ * buzz (thin cap), short (thick cap + sideburns), curly (bubble cluster),
+ * wavy (scalloped fringe), long (hair down both sides to the shoulders).
+ */
+function HairStyleIcon(props: { style: number; color: string }) {
+  const { style, color } = props;
+  const face = <Ellipse cx={24} cy={27} rx={10} ry={12} fill="#F3D9C6" />;
+  const eyes = (
+    <>
+      <Circle cx={20.5} cy={28} r={1.1} fill="#14201C" />
+      <Circle cx={27.5} cy={28} r={1.1} fill="#14201C" />
+      <Path d="M21 33 Q24 35 27 33" stroke="#14201C" strokeWidth={1.2} fill="none" />
+    </>
+  );
+  return (
+    <Svg width={34} height={34} viewBox="0 0 48 48">
+      {style === 5 ? (
+        <Path
+          d="M12 44 L12 24 A12 13 0 0 1 36 24 L36 44 L30 44 L30 26 A6 7 0 0 0 18 26 L18 44 Z"
+          fill={color}
+        />
+      ) : null}
+      {face}
+      {style === 0 ? (
+        <Path d="M17 19 A9 10 0 0 1 24 15.5" stroke={color} strokeWidth={2} fill="none" />
+      ) : null}
+      {style === 1 ? (
+        <Path d="M14.5 25 A10.5 12 0 0 1 33.5 25 L33.5 21 A10.5 9 0 0 0 14.5 21 Z" fill={color} />
+      ) : null}
+      {style === 2 ? (
+        <Path
+          d="M13.5 29 L13.5 22 A11 12 0 0 1 34.5 22 L34.5 29 L31 29 L31 23 A7.5 7 0 0 0 17 23 L17 29 Z"
+          fill={color}
+        />
+      ) : null}
+      {style === 3 ? (
+        <>
+          <Circle cx={16} cy={19} r={5} fill={color} />
+          <Circle cx={21} cy={14.5} r={5.5} fill={color} />
+          <Circle cx={27} cy={14.5} r={5.5} fill={color} />
+          <Circle cx={32} cy={19} r={5} fill={color} />
+          <Circle cx={24} cy={18} r={5.5} fill={color} />
+        </>
+      ) : null}
+      {style === 4 ? (
+        <Path
+          d="M13.5 26 A11 12 0 0 1 34.5 26 Q31 20 28 24 Q25 19 22 23.5 Q18.5 19.5 16 24 Q14.5 25.5 13.5 26 Z"
+          fill={color}
+        />
+      ) : null}
+      {eyes}
+    </Svg>
+  );
+}
+
 function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update'] }) {
   const { draft, update } = props;
   const avatar = draft.avatar;
+  // Base follows the B2 sex answer — no Female/Male toggle here (Imran).
+  const base = avatarBaseForSex(draft.sexForCalc, avatar.sexBase);
   const setAvatar = (patch: Partial<typeof avatar>) => update({ avatar: { ...avatar, ...patch } });
   const skinTones = [
     '#F7DFD2',
@@ -2129,18 +2190,6 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
             }}
           />
         </View>
-        <ChipWrap>
-          <StitchChip
-            label="Female base"
-            selected={avatar.sexBase === 'f'}
-            onPress={() => setAvatar({ sexBase: 'f' })}
-          />
-          <StitchChip
-            label="Male base"
-            selected={avatar.sexBase === 'm'}
-            onPress={() => setAvatar({ sexBase: 'm' })}
-          />
-        </ChipWrap>
       </SectionCard>
       <SectionCard gap={8}>
         <Text style={t.title}>Skin tone</Text>
@@ -2212,7 +2261,7 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
             </View>
           ))}
         </View>
-        {avatar.clothing === 'modest' ? (
+        {avatar.clothing === 'modest' && base === 'f' ? (
           <View
             style={{
               borderTopWidth: 1,
@@ -2232,31 +2281,35 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
         <SectionCard gap={8}>
           <Text style={t.title}>Hair style</Text>
           <View style={{ flexDirection: 'row', gap: 4 }}>
-            {[0, 1, 2, 3, 4, 5].map((hair) => {
+            {HAIR_STYLES.map((label, hair) => {
               const selected = avatar.hair === hair;
               return (
                 <Pressable
-                  key={hair}
+                  key={label}
                   accessibilityRole="button"
-                  accessibilityLabel={`Hair style ${hair + 1}`}
+                  accessibilityLabel={`Hair style: ${label}`}
                   accessibilityState={{ selected }}
                   onPress={() => setAvatar({ hair })}
                   style={{
                     flex: 1,
-                    minHeight: 48,
+                    minHeight: 64,
                     borderRadius: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
+                    gap: 2,
+                    paddingVertical: 6,
                     borderWidth: selected ? 2 : 1,
                     borderColor: selected ? sc.evergreen : sc.line,
                     backgroundColor: selected ? 'rgba(216,243,234,0.6)' : sc.surface,
                   }}
                 >
-                  <Icon
-                    name="face-man-outline"
-                    size={20}
-                    color={selected ? sc.evergreen : sc.slate}
-                  />
+                  <HairStyleIcon style={hair} color={selected ? sc.evergreen : '#5B6B66'} />
+                  <Text
+                    style={[t.caption, { color: selected ? sc.ink : sc.slate, fontSize: 10 }]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
                 </Pressable>
               );
             })}
