@@ -11,15 +11,7 @@ import {
   type RankedMeal,
 } from '@nextme/domain';
 import React, { useEffect, useState } from 'react';
-import {
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
@@ -65,9 +57,7 @@ export function StreakPill(props: { streak: number; day1?: boolean }) {
       ]}
     >
       <Icon name="fire" size={18} color={props.day1 ? onCoralSoft : c.ink} />
-      <Text style={[t.labelSm, { color: props.day1 ? onCoralSoft : c.ink }]}>
-        {props.streak}
-      </Text>
+      <Text style={[t.labelSm, { color: props.day1 ? onCoralSoft : c.ink }]}>{props.streak}</Text>
     </View>
   );
 }
@@ -90,14 +80,20 @@ export function NextMealCard(props: {
   kcalLeft: number;
   dietBadges: string[];
   offline: boolean;
+  /** Evening: this is tomorrow's first meal — plan it, don't log it today. */
+  tomorrow?: boolean;
+  /** Already saved as tomorrow's plan. */
+  planned?: boolean;
   onDone: () => void;
   onChange: () => void;
   onLogPhoto: () => void;
 }) {
+  const photoDisabled = props.offline || Boolean(props.tomorrow);
   return (
     <View style={styles.nextMealCard}>
       <View style={styles.rowBetween}>
         <Text style={[t.labelSm, { color: '#FFFFFF' }]}>
+          {props.tomorrow ? 'Tomorrow · ' : ''}
           {SLOT_LABELS[props.slot]} · {formatTime12(props.time)}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -116,18 +112,34 @@ export function NextMealCard(props: {
       <View>
         <Text style={[t.title, { color: '#FFFFFF' }]}>{props.meal.title}</Text>
         <Text style={[t.body, { color: 'rgba(255,255,255,0.9)', marginTop: 4 }]}>
-          ≈{props.meal.kcal} kcal · {props.meal.proteinG} g protein · fits your{' '}
-          {props.kcalLeft.toLocaleString()} kcal left
+          ≈{props.meal.kcal} kcal · {props.meal.proteinG} g protein
+          {props.tomorrow
+            ? ' · planned for tomorrow'
+            : ` · fits your ${props.kcalLeft.toLocaleString()} kcal left`}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Mark ${props.meal.title} done`}
+          accessibilityLabel={
+            props.tomorrow
+              ? props.planned
+                ? `${props.meal.title} planned for tomorrow`
+                : `Plan ${props.meal.title} for tomorrow`
+              : `Mark ${props.meal.title} done`
+          }
+          accessibilityState={{ disabled: Boolean(props.tomorrow && props.planned) }}
+          disabled={Boolean(props.tomorrow && props.planned)}
           onPress={props.onDone}
-          style={[styles.mealAction, { backgroundColor: c.coral }]}
+          style={[
+            styles.mealAction,
+            { backgroundColor: c.coral },
+            props.tomorrow && props.planned && { opacity: 0.75 },
+          ]}
         >
-          <Text style={[t.labelSm, { color: c.ink }]}>Done ✓</Text>
+          <Text style={[t.labelSm, { color: c.ink }]}>
+            {props.tomorrow ? (props.planned ? 'Planned ✓' : 'Plan for tomorrow') : 'Done ✓'}
+          </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -139,10 +151,71 @@ export function NextMealCard(props: {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={props.offline ? 'Log photo, needs internet' : 'Log photo'}
-          accessibilityState={{ disabled: props.offline }}
+          accessibilityLabel={
+            props.tomorrow
+              ? 'Log photo tomorrow'
+              : props.offline
+                ? 'Log photo, needs internet'
+                : 'Log photo'
+          }
+          accessibilityState={{ disabled: photoDisabled }}
+          disabled={photoDisabled}
           onPress={props.onLogPhoto}
-          style={[styles.mealActionGhost, props.offline && { opacity: 0.55 }]}
+          style={[styles.mealActionGhost, photoDisabled && { opacity: 0.55 }]}
+        >
+          <Icon name="camera-outline" size={16} color="#FFFFFF" />
+          <Text style={[t.labelSm, { color: '#FFFFFF' }]}>Log photo</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** Graceful hero when no catalogue meal fits the user's rules for the slot. */
+export function NextMealEmptyCard(props: {
+  slot: MealSlot;
+  time: string;
+  tomorrow?: boolean;
+  offline: boolean;
+  onLogPhoto: () => void;
+  onBrowseRecipes: () => void;
+}) {
+  const photoDisabled = props.offline || Boolean(props.tomorrow);
+  return (
+    <View style={styles.nextMealCard}>
+      <Text style={[t.labelSm, { color: '#FFFFFF' }]}>
+        {props.tomorrow ? 'Tomorrow · ' : ''}
+        {SLOT_LABELS[props.slot]} · {formatTime12(props.time)}
+      </Text>
+      <View>
+        <Text style={[t.title, { color: '#FFFFFF' }]}>Your next meal, your choice</Text>
+        <Text style={[t.body, { color: 'rgba(255,255,255,0.9)', marginTop: 4 }]}>
+          No suggestion fits your preferences for this slot yet — pick a recipe or log what you eat
+          and we'll count it.
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Browse recipes"
+          onPress={props.onBrowseRecipes}
+          style={[styles.mealAction, { backgroundColor: c.coral }]}
+        >
+          <Text style={[t.labelSm, { color: c.ink }]}>Browse recipes</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            props.tomorrow
+              ? 'Log photo tomorrow'
+              : props.offline
+                ? 'Log photo, needs internet'
+                : 'Log photo'
+          }
+          accessibilityState={{ disabled: photoDisabled }}
+          disabled={photoDisabled}
+          onPress={props.onLogPhoto}
+          style={[styles.mealActionGhost, photoDisabled && { opacity: 0.55 }]}
         >
           <Icon name="camera-outline" size={16} color="#FFFFFF" />
           <Text style={[t.labelSm, { color: '#FFFFFF' }]}>Log photo</Text>
@@ -163,10 +236,20 @@ export function CalorieCard(props: { view: TodayView }) {
   const fraction = Math.min(1, totals.kcalEaten / target);
   const ringColor = over ? c.fitMid : dayState === 'complete' ? c.fitGood : c.evergreen;
   const macros = [
-    { label: 'Protein', left: totals.proteinLeftG, total: profile.plan.macros.proteinG, color: c.protein },
+    {
+      label: 'Protein',
+      left: totals.proteinLeftG,
+      total: profile.plan.macros.proteinG,
+      color: c.protein,
+    },
     { label: 'Carbs', left: totals.carbsLeftG, total: profile.plan.macros.carbsG, color: c.carbs },
     { label: 'Fat', left: totals.fatLeftG, total: profile.plan.macros.fatG, color: c.fat },
-    { label: 'Fibre', left: totals.fibreLeftG, total: profile.plan.macros.fibreG, color: c.fitGood },
+    {
+      label: 'Fibre',
+      left: totals.fibreLeftG,
+      total: profile.plan.macros.fibreG,
+      color: c.fitGood,
+    },
   ];
   return (
     <View style={[card, { gap: 12 }]}>
@@ -242,11 +325,7 @@ export function CalorieCard(props: { view: TodayView }) {
   );
 }
 
-export function WaterCard(props: {
-  view: TodayView;
-  onAdd: () => void;
-  onOpen: () => void;
-}) {
+export function WaterCard(props: { view: TodayView; onAdd: () => void; onOpen: () => void }) {
   const { totals, profile, pacing } = props.view;
   if (!totals || !profile) return null;
   const total = profile.plan.waterGlasses;
@@ -321,10 +400,7 @@ export function WaterCard(props: {
   );
 }
 
-export function TimelineCard(props: {
-  view: TodayView;
-  onEntry: (entry: FoodLogEntry) => void;
-}) {
+export function TimelineCard(props: { view: TodayView; onEntry: (entry: FoodLogEntry) => void }) {
   const { profile, logs, next, slotBudgets } = props.view;
   if (!profile) return null;
   const meals = profile.schedule.meals.filter((m) => m.enabled);
@@ -345,10 +421,7 @@ export function TimelineCard(props: {
             }
             disabled={!entry}
             onPress={() => entry && props.onEntry(entry)}
-            style={[
-              styles.timelineRow,
-              idx > 0 && { borderTopWidth: 1, borderTopColor: c.line },
-            ]}
+            style={[styles.timelineRow, idx > 0 && { borderTopWidth: 1, borderTopColor: c.line }]}
           >
             <Text style={[t.body, isCurrent && { fontFamily: 'Inter_500Medium' }]}>
               {SLOT_LABELS[meal.slot]}
@@ -368,11 +441,7 @@ export function TimelineCard(props: {
   );
 }
 
-export function UndoToast(props: {
-  message: string;
-  onUndo: () => void;
-  onDismiss: () => void;
-}) {
+export function UndoToast(props: { message: string; onUndo: () => void; onDismiss: () => void }) {
   useEffect(() => {
     const timer = setTimeout(props.onDismiss, 6000);
     return () => clearTimeout(timer);
@@ -432,14 +501,18 @@ export function ChangeMealSheet(props: {
   onClose: () => void;
   onChoose: (mealId: string) => void;
   onUpgrade: () => void;
+  onSearch: () => void;
 }) {
   const { view } = props;
   if (!view.next) return null;
   const slotLabel = SLOT_LABELS[view.next.slot].toLowerCase();
-  const unlocked = view.premium ? view.alternatives : view.alternatives.slice(0, 1);
+  // Spec: C5 shows the next 3 alternatives; C6 unlocks 1 of those 3.
+  const unlocked = view.premium ? view.alternatives.slice(0, 3) : view.alternatives.slice(0, 1);
   const locked = view.premium ? [] : view.alternatives.slice(1, 3);
   const chips = [
-    `≤ ${view.totals?.kcalLeft.toLocaleString() ?? ''} kcal left`,
+    view.next.tomorrow
+      ? `Tomorrow's ${slotLabel} budget`
+      : `≤ ${view.totals?.kcalLeft.toLocaleString() ?? ''} kcal left`,
     view.profile?.dietStyle.replace('_', ' ') ?? 'Balanced',
     ...(view.profile?.dietPrefs.map((d) => d.replace('_', ' ')) ?? []),
     ...(view.profile?.allergens.map((a) => `No ${a}`) ?? []),
@@ -470,8 +543,8 @@ export function ChangeMealSheet(props: {
         ) : null}
         <Text style={t.title}>{alt.candidate.title}</Text>
         <Text style={t.caption}>
-          {alt.candidate.kcal} kcal · {alt.candidate.proteinG} g protein ·{' '}
-          {alt.candidate.timeMin} min
+          {alt.candidate.kcal} kcal · {alt.candidate.proteinG} g protein · {alt.candidate.timeMin}{' '}
+          min
         </Text>
       </View>
       {!lockedCard ? (
@@ -501,7 +574,7 @@ export function ChangeMealSheet(props: {
   return (
     <SheetShell
       visible={props.visible}
-      contextLabel={`Today · ${SLOT_LABELS[view.next.slot]} swap`}
+      contextLabel={`${view.next.tomorrow ? 'Tomorrow' : 'Today'} · ${SLOT_LABELS[view.next.slot]} swap`}
       onClose={props.onClose}
     >
       <View style={styles.rowBetween}>
@@ -509,7 +582,9 @@ export function ChangeMealSheet(props: {
           Other {slotLabel}s that fit
         </Text>
         {!view.premium ? (
-          <View style={[styles.fitBadge, { backgroundColor: c.lime, flexDirection: 'row', gap: 4 }]}>
+          <View
+            style={[styles.fitBadge, { backgroundColor: c.lime, flexDirection: 'row', gap: 4 }]}
+          >
             <Icon name="star" size={14} color={c.ink} />
             <Text style={t.labelSm}>Premium</Text>
           </View>
@@ -526,8 +601,8 @@ export function ChangeMealSheet(props: {
       ) : null}
       {unlocked.length === 0 && locked.length === 0 ? (
         <Text style={t.bodySlate}>
-          No other meals fit your preferences for this slot yet — your current suggestion
-          is the best match.
+          No other meals fit your preferences for this slot yet — your current suggestion is the
+          best match.
         </Text>
       ) : null}
       {unlocked.map((alt, i) => optionCard(alt, i === 0))}
@@ -565,7 +640,14 @@ export function ChangeMealSheet(props: {
         </View>
       ) : null}
       <View style={[styles.rowBetween, styles.sheetFooter]}>
-        <Text style={[t.labelSm, { color: c.evergreen }]}>Search any food</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Search any food"
+          onPress={props.onSearch}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={[t.labelSm, { color: c.evergreen }]}>Search any food</Text>
+        </Pressable>
         {view.premium ? (
           <Text style={[t.labelSm, { color: c.evergreen }]}>Plan my whole day</Text>
         ) : null}
@@ -714,7 +796,12 @@ export function WaterDetail(props: {
             <Text style={[t.headline, { fontSize: 22, lineHeight: 28 }]}>Water</Text>
           </View>
           <View style={[card, { alignItems: 'center', gap: 12 }]}>
-            <Svg width={96} height={128} viewBox="0 0 100 130" accessibilityLabel={`Water glass ${Math.round(fraction * 100)}% full`}>
+            <Svg
+              width={96}
+              height={128}
+              viewBox="0 0 100 130"
+              accessibilityLabel={`Water glass ${Math.round(fraction * 100)}% full`}
+            >
               <Path
                 d="M18 12 L82 12 L74 118 Q73 122 69 122 L31 122 Q27 122 26 118 Z"
                 fill={waterSoft}
@@ -801,7 +888,10 @@ export function WaterDetail(props: {
             accessibilityRole="button"
             accessibilityLabel="Open reminder settings"
             onPress={props.onOpenReminders}
-            style={[card, { paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
+            style={[
+              card,
+              { paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+            ]}
           >
             <Icon name="bell-ring-outline" size={20} color={c.evergreen} />
             <Text style={[t.body, { flex: 1 }]}>
@@ -890,9 +980,7 @@ export function EntryDetail(props: {
                 <Text style={[t.caption, { color: c.evergreen }]}>
                   {SLOT_LABELS[draft.slot]} · {time}
                 </Text>
-                <Text style={[t.headline, { fontSize: 22, lineHeight: 28 }]}>
-                  {item?.name}
-                </Text>
+                <Text style={[t.headline, { fontSize: 22, lineHeight: 28 }]}>{item?.name}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
                   <Text style={t.displayNum}>{draft.totalKcal} kcal</Text>
                   <Text style={t.bodySlate}>
@@ -977,7 +1065,12 @@ export function EntryDetail(props: {
                       accessibilityRole="button"
                       accessibilityLabel="30 minutes later"
                       onPress={() => shiftTime(30)}
-                      style={{ minWidth: 32, minHeight: 40, justifyContent: 'center', alignItems: 'flex-end' }}
+                      style={{
+                        minWidth: 32,
+                        minHeight: 40,
+                        justifyContent: 'center',
+                        alignItems: 'flex-end',
+                      }}
                     >
                       <Icon name="plus" size={18} color={c.slate} />
                     </Pressable>
@@ -1364,7 +1457,13 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     padding: 2,
   },
-  segment: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, minHeight: 44, justifyContent: 'center' },
+  segment: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   fieldButton: {
     minHeight: 44,
     borderRadius: 12,

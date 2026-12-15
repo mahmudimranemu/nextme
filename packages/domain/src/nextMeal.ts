@@ -66,16 +66,28 @@ export function isEligible(candidate: MealCandidate, ctx: NextMealContext): bool
 export interface RankedMeal {
   candidate: MealCandidate;
   score: number;
-  label: FitLabel;
+  /** Null when the meal is eligible but below the Good-fit threshold. */
+  label: FitLabel | null;
+}
+
+/**
+ * Every eligible meal for the slot, best first — including below-threshold
+ * ones, so the Next Meal card always has a suggestion when any meal fits
+ * the user's diet/allergen rules (evening/tomorrow budgets included).
+ */
+export function rankNextMealOptions(
+  candidates: MealCandidate[],
+  ctx: NextMealContext,
+): RankedMeal[] {
+  return candidates
+    .filter((c) => isEligible(c, ctx))
+    .map((candidate) => ({ candidate, ...scoreCandidate(candidate, ctx) }))
+    .sort((a, b) => b.score - a.score);
 }
 
 /** Ranked suggestions with score >= 55, best first. Card = [0], C5 = next 3. */
 export function rankNextMeals(candidates: MealCandidate[], ctx: NextMealContext): RankedMeal[] {
-  return candidates
-    .filter((c) => isEligible(c, ctx))
-    .map((candidate) => ({ candidate, ...scoreCandidate(candidate, ctx) }))
-    .filter((r): r is RankedMeal => r.label !== null)
-    .sort((a, b) => b.score - a.score);
+  return rankNextMealOptions(candidates, ctx).filter((r) => r.label !== null);
 }
 
 export interface SlotSchedule {
@@ -107,5 +119,30 @@ export function nextSlot(
   if (inWindow) return { slot: inWindow.slot, tomorrow: false };
   const upcoming = open.find((s) => toMin(s.time) > nowMinutes);
   if (upcoming) return { slot: upcoming.slot, tomorrow: false };
-  return { slot: 'breakfast', tomorrow: true };
+  // Evening / everything logged: tomorrow's first enabled slot (usually
+  // breakfast, but respect schedules with breakfast switched off).
+  const firstEnabled = schedule
+    .filter((s) => s.enabled)
+    .sort((a, b) => toMin(a.time) - toMin(b.time))[0];
+  return { slot: firstEnabled?.slot ?? 'breakfast', tomorrow: true };
+}
+
+export type NextMealCardMode = 'today' | 'tomorrow' | 'preview' | 'empty';
+
+/**
+ * How Today presents the next meal (C1–C4):
+ * - day1/main, slot today → green card with Done/Change/Log photo
+ * - day1/main, slot tomorrow (evening) → same green card labelled
+ *   "Tomorrow", Plan/Change instead of Done (never log into today)
+ * - complete/over → C3/C4 wrap-up designs: tomorrow preview banner + Change
+ * - no eligible meal → graceful empty card, never a missing hero
+ */
+export function nextMealCardMode(input: {
+  dayState: 'day1' | 'main' | 'complete' | 'over';
+  tomorrow: boolean;
+  hasSuggestion: boolean;
+}): NextMealCardMode {
+  if (input.dayState === 'complete' || input.dayState === 'over') return 'preview';
+  if (!input.hasSuggestion) return 'empty';
+  return input.tomorrow ? 'tomorrow' : 'today';
 }

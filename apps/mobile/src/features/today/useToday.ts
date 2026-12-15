@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import {
+  addDays,
   canUse,
   computeDayTotals,
   computeReminderPlan,
@@ -10,7 +11,7 @@ import {
   mutationKeys,
   nextSlot,
   normalizeReminderPrefs,
-  rankNextMeals,
+  rankNextMealOptions,
   redistributeRemaining,
   scaleEntryPortion,
   shouldSyncToCloud,
@@ -116,6 +117,10 @@ export interface TodayView {
   lastWeighIn: { date: string; weightKg: number } | null;
   weighInDue: boolean;
   next: { slot: MealSlot; tomorrow: boolean; time: string } | null;
+  /** Date the next meal belongs to (tomorrow's date in the evening). */
+  nextDate: string;
+  /** User already tapped "Plan for tomorrow" / chose this meal for nextDate. */
+  nextPlanned: boolean;
   suggestion: (RankedMeal & { candidate: SeedMeal }) | null;
   alternatives: (RankedMeal & { candidate: SeedMeal })[];
   slotBudgets: Partial<Record<MealSlot, number>>;
@@ -124,6 +129,8 @@ export interface TodayView {
   syncError: string | null;
   actions: {
     markDone: () => FoodLogEntry | null;
+    /** Save the suggested meal as tomorrow's plan (never logs it today). */
+    planNextMeal: () => void;
     addEntry: (entry: FoodLogEntry) => void;
     chooseAlternative: (mealId: string) => void;
     addWater: (ml: number) => void;
@@ -133,10 +140,7 @@ export interface TodayView {
     deleteEntry: (id: string) => FoodLogEntry | null;
     restoreEntry: (entry: FoodLogEntry) => void;
     toggleFavourite: (mealId: string, title: string) => void;
-    saveReminderSettings: (
-      prefs: ReminderPrefs,
-      schedule: ProfileView['schedule'],
-    ) => void;
+    saveReminderSettings: (prefs: ReminderPrefs, schedule: ProfileView['schedule']) => void;
     refresh: () => void;
   };
 }
@@ -200,9 +204,7 @@ export function useToday(): TodayView {
     const todayState = useTodayStore.getState();
     if (onboarding.guestDraft && onboarding.completedPlan && !todayState.profile) {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      activateGuestToday(
-        draftToLocalProfile(onboarding.guestDraft, onboarding.completedPlan, tz),
-      );
+      activateGuestToday(draftToLocalProfile(onboarding.guestDraft, onboarding.completedPlan, tz));
     } else if (todayState.profile) {
       activateGuestToday(todayState.profile);
     }
@@ -279,10 +281,7 @@ export function useToday(): TodayView {
     () => (profile?.schedule.meals ?? []).filter((m) => m.enabled),
     [profile],
   );
-  const loggedSlots = useMemo(
-    () => [...new Set(day.logs.map((l) => l.slot))],
-    [day.logs],
-  );
+  const loggedSlots = useMemo(() => [...new Set(day.logs.map((l) => l.slot))], [day.logs]);
   const next = useMemo(() => {
     if (!profile) return null;
     const slotSchedule = profile.schedule.meals.map((m) => ({
@@ -292,8 +291,7 @@ export function useToday(): TodayView {
       logged: loggedSlots.includes(m.slot),
     }));
     const result = nextSlot(slotSchedule, nowMinutes);
-    const time =
-      profile.schedule.meals.find((m) => m.slot === result.slot)?.time ?? '08:00';
+    const time = profile.schedule.meals.find((m) => m.slot === result.slot)?.time ?? '08:00';
     return { ...result, time };
   }, [profile, loggedSlots, nowMinutes]);
 
@@ -308,30 +306,40 @@ export function useToday(): TodayView {
     };
   }, [plan, enabledMeals, loggedSlots, totals]);
 
+  // Evening: next meal is tomorrow's first slot. It still gets a suggestion
+  // (green card labelled Tomorrow) with a fresh-day budget — today's
+  // remaining kcal/protein must not shrink tomorrow's breakfast.
+  const nextDate = next?.tomorrow ? addDays(date, 1) : date;
   const ranked = useMemo(() => {
-    if (!profile || !plan || !next || next.tomorrow) return [];
-    const budget = slotBudgets[next.slot] ?? Math.round(plan.dailyKcal / 4);
+    if (!profile || !plan || !next) return [];
+    const freshBudgets = mealBudgets(
+      plan.dailyKcal,
+      enabledMeals.map((m) => m.slot),
+    );
+    const budget = next.tomorrow
+      ? (freshBudgets[next.slot] ?? Math.round(plan.dailyKcal / 4))
+      : (slotBudgets[next.slot] ?? Math.round(plan.dailyKcal / 4));
+    const proteinBase = next.tomorrow
+      ? plan.macros.proteinG
+      : (totals?.proteinLeftG ?? plan.macros.proteinG);
     const candidates = SEED_MEALS.map((m) => ({
       ...m,
       isFavourite: store.favourites.includes(m.id),
     }));
-    return rankNextMeals(candidates, {
+    return rankNextMealOptions(candidates, {
       slot: next.slot,
       budgetKcal: budget,
-      proteinLeftForSlotG: Math.max(
-        10,
-        Math.round(((totals?.proteinLeftG ?? plan.macros.proteinG) * budget) / plan.dailyKcal),
-      ),
+      proteinLeftForSlotG: Math.max(10, Math.round((proteinBase * budget) / plan.dailyKcal)),
       dietPrefs: profile.dietPrefs,
       allergens: profile.allergens,
       dislikes: profile.dislikes,
       isPremium: store.premium,
     }) as (RankedMeal & { candidate: SeedMeal })[];
-  }, [profile, plan, next, slotBudgets, totals, store.favourites, store.premium]);
+  }, [profile, plan, next, slotBudgets, enabledMeals, totals, store.favourites, store.premium]);
 
-  const chosenId = next ? store.chosen[`${date}:${next.slot}`] : undefined;
-  const suggestion =
-    ranked.find((r) => r.candidate.id === chosenId) ?? ranked[0] ?? null;
+  const chosenId = next ? store.chosen[`${nextDate}:${next.slot}`] : undefined;
+  const nextPlanned = Boolean(next?.tomorrow && chosenId);
+  const suggestion = ranked.find((r) => r.candidate.id === chosenId) ?? ranked[0] ?? null;
   const alternatives = ranked.filter((r) => r.candidate.id !== suggestion?.candidate.id);
 
   const dayState: DayState =
@@ -403,13 +411,7 @@ export function useToday(): TodayView {
       todayWeekday: weekdayOfDate(date),
     });
     void rescheduleAll(reminderPlan);
-  }, [
-    profile?.reminderPrefs,
-    profile?.schedule,
-    loggedSlots.join(','),
-    day.waterMl,
-    date,
-  ]);
+  }, [profile?.reminderPrefs, profile?.schedule, loggedSlots.join(','), day.waterMl, date]);
 
   // ----- mutations (local first, queue, sync) -----
   const persistDay = useCallback(
@@ -444,7 +446,8 @@ export function useToday(): TodayView {
 
   const actions: TodayView['actions'] = {
     markDone: () => {
-      if (!suggestion || !next) return null;
+      // Tomorrow's meal is planned, never logged into today's totals.
+      if (!suggestion || !next || next.tomorrow) return null;
       const meal = suggestion.candidate;
       const entry: FoodLogEntry = {
         id: newId(),
@@ -479,6 +482,10 @@ export function useToday(): TodayView {
       persistDay([...day.logs, entry], day.waterMl);
       return entry;
     },
+    planNextMeal: () => {
+      if (!suggestion || !next) return;
+      store.choose(nextDate, next.slot, suggestion.candidate.id);
+    },
     addEntry: (entry) => {
       const state = useTodayStore.getState();
       state.enqueue({
@@ -499,7 +506,7 @@ export function useToday(): TodayView {
       );
       const unlocked = gate.allowed ? alternatives : alternatives.slice(0, 1);
       if (!unlocked.some((a) => a.candidate.id === mealId)) return;
-      store.choose(date, next.slot, mealId);
+      store.choose(nextDate, next.slot, mealId);
     },
     addWater: (ml) => {
       const waterMl = Math.max(0, Math.min(10000, day.waterMl + ml));
@@ -626,6 +633,8 @@ export function useToday(): TodayView {
     lastWeighIn,
     weighInDue,
     next,
+    nextDate,
+    nextPlanned,
     suggestion,
     alternatives,
     slotBudgets,

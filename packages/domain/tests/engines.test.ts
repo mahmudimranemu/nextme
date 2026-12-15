@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   canUse,
   intakePace,
+  nextMealCardMode,
   nextSlot,
   observedPace,
   project,
   rankMenu,
+  rankNextMealOptions,
   rankNextMeals,
   trendWeight,
   weightMorph,
@@ -77,6 +79,49 @@ describe('next-meal engine (§8.7)', () => {
     expect(nextSlot(schedule, 16 * 60)).toEqual({ slot: 'dinner', tomorrow: false });
     const allLogged = schedule.map((s) => ({ ...s, logged: true }));
     expect(nextSlot(allLogged, 21 * 60)).toEqual({ slot: 'breakfast', tomorrow: true });
+  });
+  it('evening after dinner points at tomorrow, respecting disabled breakfast', () => {
+    const schedule = [
+      { slot: 'breakfast' as const, time: '08:00', enabled: true, logged: false },
+      { slot: 'lunch' as const, time: '13:00', enabled: true, logged: false },
+      { slot: 'dinner' as const, time: '19:30', enabled: true, logged: true },
+    ];
+    // 22:00, dinner done, earlier slots missed: next meal is tomorrow.
+    expect(nextSlot(schedule, 22 * 60)).toEqual({ slot: 'breakfast', tomorrow: true });
+    const noBreakfast = schedule.map((s) =>
+      s.slot === 'breakfast' ? { ...s, enabled: false } : s,
+    );
+    expect(nextSlot(noBreakfast, 22 * 60)).toEqual({ slot: 'lunch', tomorrow: true });
+  });
+  it('options include below-threshold eligible meals so the card never vanishes', () => {
+    const weak = candidate({ id: 'weak', kcal: 200, proteinG: 5 });
+    expect(rankNextMeals([weak], ctx)).toEqual([]);
+    const options = rankNextMealOptions([weak], ctx);
+    expect(options).toHaveLength(1);
+    expect(options[0]?.candidate.id).toBe('weak');
+    expect(options[0]?.label).toBeNull();
+    // Ineligible meals stay excluded even from the fallback list.
+    expect(rankNextMealOptions([candidate({ diet: [] })], ctx)).toEqual([]);
+  });
+  it('card mode: tomorrow in the evening, preview on wrap-up states, empty fallback', () => {
+    expect(nextMealCardMode({ dayState: 'day1', tomorrow: false, hasSuggestion: true })).toBe(
+      'today',
+    );
+    expect(nextMealCardMode({ dayState: 'main', tomorrow: true, hasSuggestion: true })).toBe(
+      'tomorrow',
+    );
+    expect(nextMealCardMode({ dayState: 'complete', tomorrow: true, hasSuggestion: true })).toBe(
+      'preview',
+    );
+    expect(nextMealCardMode({ dayState: 'over', tomorrow: true, hasSuggestion: true })).toBe(
+      'preview',
+    );
+    expect(nextMealCardMode({ dayState: 'main', tomorrow: true, hasSuggestion: false })).toBe(
+      'empty',
+    );
+    expect(nextMealCardMode({ dayState: 'main', tomorrow: false, hasSuggestion: false })).toBe(
+      'empty',
+    );
   });
 });
 
@@ -157,14 +202,28 @@ describe('menu ranking (§8.6) and gating (§10.3)', () => {
     const free = { premium: false };
     const premium = { premium: true, expiresAt: '2027-12-31T00:00:00Z' };
     const now = new Date('2027-01-04T12:00:00Z');
-    expect(canUse('text_logging', free, { photoUsedToday: 9, menuUsedThisWeek: 9 }, now).allowed).toBe(true);
+    expect(
+      canUse('text_logging', free, { photoUsedToday: 9, menuUsedThisWeek: 9 }, now).allowed,
+    ).toBe(true);
     expect(canUse('photo_logging', free, { photoUsedToday: 3, menuUsedThisWeek: 0 }, now)).toEqual({
-      allowed: false, reason: 'quota_exceeded', limit: 3,
+      allowed: false,
+      reason: 'quota_exceeded',
+      limit: 3,
     });
-    expect(canUse('menu_scan', free, { photoUsedToday: 0, menuUsedThisWeek: 1 }, now).allowed).toBe(false);
-    expect(canUse('vision_live_projection', free, { photoUsedToday: 0, menuUsedThisWeek: 0 }, now).allowed).toBe(false);
-    expect(canUse('vision_live_projection', premium, { photoUsedToday: 99, menuUsedThisWeek: 99 }, now).allowed).toBe(true);
+    expect(canUse('menu_scan', free, { photoUsedToday: 0, menuUsedThisWeek: 1 }, now).allowed).toBe(
+      false,
+    );
+    expect(
+      canUse('vision_live_projection', free, { photoUsedToday: 0, menuUsedThisWeek: 0 }, now)
+        .allowed,
+    ).toBe(false);
+    expect(
+      canUse('vision_live_projection', premium, { photoUsedToday: 99, menuUsedThisWeek: 99 }, now)
+        .allowed,
+    ).toBe(true);
     const expired = { premium: true, expiresAt: '2026-01-01T00:00:00Z' };
-    expect(canUse('recipes_all', expired, { photoUsedToday: 0, menuUsedThisWeek: 0 }, now).allowed).toBe(false);
+    expect(
+      canUse('recipes_all', expired, { photoUsedToday: 0, menuUsedThisWeek: 0 }, now).allowed,
+    ).toBe(false);
   });
 });

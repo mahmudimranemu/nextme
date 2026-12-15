@@ -2,6 +2,7 @@ import {
   aiTotals,
   isoWeekKey,
   menuQuota,
+  nextMealCardMode,
   photoQuota,
   rankMenuDishes,
   SLOT_LABELS,
@@ -16,7 +17,12 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, t } from '../../src/features/onboarding/stitch';
-import { AiClientError, analyzePhoto, analyzeText, scanMenu } from '../../src/features/logging/aiClient';
+import {
+  AiClientError,
+  analyzePhoto,
+  analyzeText,
+  scanMenu,
+} from '../../src/features/logging/aiClient';
 import { MenuResults } from '../../src/features/logging/MenuResults';
 import {
   AiFailureSheet,
@@ -35,6 +41,7 @@ import {
   EntryDetail,
   limeSoft,
   NextMealCard,
+  NextMealEmptyCard,
   OfflineBanner,
   onLimeSoft,
   onOverSoft,
@@ -135,7 +142,9 @@ export default function TodayScreen() {
       if (code === 'NEEDS_INTERNET') {
         setNotice('Text logging needs internet. Your other logs still work offline.');
       } else if (code === 'RATE_LIMITED') {
-        setNotice('AI is busy right now (free limit reached) — try again in a minute. Nothing was logged or used up.');
+        setNotice(
+          'AI is busy right now (free limit reached) — try again in a minute. Nothing was logged or used up.',
+        );
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot });
       }
@@ -193,7 +202,9 @@ export default function TodayScreen() {
       else if (code === 'NEEDS_INTERNET') {
         setNotice('Photo logging needs internet. Text and one-tap logs still work.');
       } else if (code === 'RATE_LIMITED') {
-        setNotice('AI is busy right now (free limit reached) — try again in a minute. This did not use one of your free photo logs.');
+        setNotice(
+          'AI is busy right now (free limit reached) — try again in a minute. This did not use one of your free photo logs.',
+        );
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot: logSlot });
       }
@@ -239,7 +250,10 @@ export default function TodayScreen() {
       } else if (!view.premium) {
         useTodayStore
           .getState()
-          .setMenuUsed(isoWeekKey(view.date), (menuUsed.week === isoWeekKey(view.date) ? menuUsed.used : 0) + 1);
+          .setMenuUsed(
+            isoWeekKey(view.date),
+            (menuUsed.week === isoWeekKey(view.date) ? menuUsed.used : 0) + 1,
+          );
       }
       setMenuDishes(
         rankMenuDishes(result.dishes, {
@@ -255,7 +269,9 @@ export default function TodayScreen() {
       else if (code === 'NEEDS_INTERNET') {
         setNotice('Menu scan needs internet. Text and one-tap logs still work.');
       } else if (code === 'RATE_LIMITED') {
-        setNotice('AI is busy right now (free limit reached) — try again in a minute. This did not use your free menu scan.');
+        setNotice(
+          'AI is busy right now (free limit reached) — try again in a minute. This did not use your free menu scan.',
+        );
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot: logSlot });
       }
@@ -265,8 +281,7 @@ export default function TodayScreen() {
   };
 
   const hour = Math.floor(view.nowMinutes / 60);
-  const greeting =
-    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const dateLabel = new Date(`${view.date}T12:00:00`).toLocaleDateString('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -303,9 +318,43 @@ export default function TodayScreen() {
     );
   }
 
-  const closerKg =
-    Math.round((profile.startWeightKg - profile.currentWeightKg) * 10) / 10;
+  const closerKg = Math.round((profile.startWeightKg - profile.currentWeightKg) * 10) / 10;
   const tomorrowBreakfast = view.suggestion?.candidate.title;
+  const cardMode = nextMealCardMode({
+    dayState,
+    tomorrow: Boolean(view.next?.tomorrow),
+    hasSuggestion: Boolean(view.suggestion),
+  });
+  // C3/C4 wrap-up: no green hero card by design, but tomorrow's meal preview
+  // + Change (C6) entry point always present.
+  const tomorrowPreview = view.next ? (
+    <View
+      style={[
+        styles.bannerCard,
+        { backgroundColor: '#E8F8F2', borderColor: 'rgba(31,111,92,0.2)' },
+      ]}
+    >
+      <View style={[styles.bannerIcon, { backgroundColor: c.surface, borderRadius: 12 }]}>
+        <Icon name="egg-outline" size={20} color={c.evergreen} />
+      </View>
+      <Text style={[t.body, { color: '#00382C', flex: 1 }]}>
+        {view.next.tomorrow
+          ? `Tomorrow's ${SLOT_LABELS[view.next.slot].toLowerCase()} is ready`
+          : `Next up: ${SLOT_LABELS[view.next.slot].toLowerCase()}`}
+        {tomorrowBreakfast ? `: ${tomorrowBreakfast.toLowerCase()}` : ''}.
+      </Text>
+      {view.suggestion ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change tomorrow's meal"
+          onPress={() => setChangeOpen(true)}
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}
+        >
+          <Text style={[t.labelLg, { color: c.evergreen }]}>Change</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.mist }} edges={['top']}>
@@ -331,9 +380,9 @@ export default function TodayScreen() {
           <View style={[card, { gap: 10, backgroundColor: c.evergreenTint }]}>
             <Text style={t.title}>Create a free account to use AI logging</Text>
             <Text style={t.body}>
-              AI text, photo and menu logging run on your account quota, so they need a
-              free account. Your guest plan and logs move over — nothing is lost. One-tap
-              meals, water and weigh-ins keep working without one.
+              AI text, photo and menu logging run on your account quota, so they need a free
+              account. Your guest plan and logs move over — nothing is lost. One-tap meals, water
+              and weigh-ins keep working without one.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -381,7 +430,9 @@ export default function TodayScreen() {
               <Icon name="white-balance-sunny" size={20} color={c.ink} />
             </View>
             <Text style={[t.body, { color: onLimeSoft, flex: 1 }]}>
-              Day 1 starts now. Log {view.next ? SLOT_LABELS[view.next.slot].toLowerCase() : 'your first meal'} to start your streak.
+              Day 1 starts now. Log{' '}
+              {view.next ? SLOT_LABELS[view.next.slot].toLowerCase() : 'your first meal'} to start
+              your streak.
             </Text>
           </View>
         ) : null}
@@ -392,8 +443,8 @@ export default function TodayScreen() {
               <Icon name="check" size={24} color={c.ink} />
             </View>
             <Text style={[t.title, { color: onLimeSoft, flex: 1 }]}>
-              Day complete ✓ — {totals.kcalEaten.toLocaleString()} kcal,{' '}
-              {totals.glassesDrunk} glasses
+              Day complete ✓ — {totals.kcalEaten.toLocaleString()} kcal, {totals.glassesDrunk}{' '}
+              glasses
               {totals.proteinLeftG === 0 ? ', protein goal hit' : ''}.
             </Text>
           </View>
@@ -411,13 +462,15 @@ export default function TodayScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={t.title}>Morning weigh-in</Text>
-              <Text style={t.bodySlate}>Same time, before breakfast, gives the clearest trend.</Text>
+              <Text style={t.bodySlate}>
+                Same time, before breakfast, gives the clearest trend.
+              </Text>
             </View>
             <Icon name="chevron-right" size={20} color={c.slate} />
           </Pressable>
         ) : null}
 
-        {dayState !== 'complete' && dayState !== 'over' && view.suggestion && view.next && !view.next.tomorrow ? (
+        {(cardMode === 'today' || cardMode === 'tomorrow') && view.suggestion && view.next ? (
           <NextMealCard
             slot={view.next.slot}
             time={view.next.time}
@@ -427,7 +480,16 @@ export default function TodayScreen() {
               (d) => d.charAt(0).toUpperCase() + d.slice(1).replace('_', ' '),
             )}
             offline={!view.online}
+            tomorrow={view.next.tomorrow}
+            planned={view.nextPlanned}
             onDone={() => {
+              if (view.next?.tomorrow) {
+                view.actions.planNextMeal();
+                setNotice(
+                  `Planned for tomorrow: ${view.suggestion?.candidate.title}. Build your future day by day.`,
+                );
+                return;
+              }
               const logged = view.actions.markDone();
               if (logged) {
                 setToast({
@@ -441,10 +503,31 @@ export default function TodayScreen() {
           />
         ) : null}
 
+        {cardMode === 'empty' && view.next ? (
+          <NextMealEmptyCard
+            slot={view.next.slot}
+            time={view.next.time}
+            tomorrow={view.next.tomorrow}
+            offline={!view.online}
+            onLogPhoto={() => openPhoto(view.next?.slot ?? 'lunch')}
+            onBrowseRecipes={() => router.push('/(tabs)/recipes')}
+          />
+        ) : null}
+
         <CalorieCard view={view} />
 
         {dayState === 'over' ? (
-          <View style={[styles.bannerCard, { backgroundColor: overSoft, borderColor: 'rgba(242,169,59,0.4)', flexDirection: 'column', alignItems: 'stretch' }]}>
+          <View
+            style={[
+              styles.bannerCard,
+              {
+                backgroundColor: overSoft,
+                borderColor: 'rgba(242,169,59,0.4)',
+                flexDirection: 'column',
+                alignItems: 'stretch',
+              },
+            ]}
+          >
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
               <View style={[styles.bannerIcon, { backgroundColor: c.surface }]}>
                 <Icon name="heart" size={20} color={onOverSoft} />
@@ -460,6 +543,8 @@ export default function TodayScreen() {
           </View>
         ) : null}
 
+        {dayState === 'over' ? tomorrowPreview : null}
+
         <WaterCard
           view={view}
           onAdd={() => {
@@ -473,14 +558,7 @@ export default function TodayScreen() {
 
         {dayState === 'complete' ? (
           <>
-            <View style={[styles.bannerCard, { backgroundColor: '#E8F8F2', borderColor: 'rgba(31,111,92,0.2)' }]}>
-              <View style={[styles.bannerIcon, { backgroundColor: c.surface, borderRadius: 12 }]}>
-                <Icon name="egg-outline" size={20} color={c.evergreen} />
-              </View>
-              <Text style={[t.body, { color: '#00382C', flex: 1 }]}>
-                Tomorrow's breakfast is ready{tomorrowBreakfast ? `: ${tomorrowBreakfast.toLowerCase()}` : ''}.
-              </Text>
-            </View>
+            {tomorrowPreview}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Share today"
@@ -541,7 +619,12 @@ export default function TodayScreen() {
         }}
         onUpgrade={() => {
           setChangeOpen(false);
-          setNotice('Premium billing arrives in M7 — Continue free keeps 1 swap option.');
+          router.push('/(tabs)/profile');
+        }}
+        onSearch={() => {
+          if (view.next) setLogSlot(view.next.slot);
+          setChangeOpen(false);
+          setLogOpen(true);
         }}
       />
       <WaterDetail
@@ -679,9 +762,7 @@ export default function TodayScreen() {
           visible
           title={aiResult.title}
           subtitle={
-            aiResult.source === 'photo'
-              ? 'AI estimate · ranges'
-              : 'AI estimate — adjust if needed'
+            aiResult.source === 'photo' ? 'AI estimate · ranges' : 'AI estimate — adjust if needed'
           }
           items={aiResult.items}
           slot={aiResult.slot}
