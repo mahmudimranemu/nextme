@@ -49,19 +49,50 @@ export function LogSheet(props: {
   onPhoto: (slot: MealSlot) => void;
   onMenu: (slot: MealSlot) => void;
   onQuickAdd: (entry: FoodLogEntry) => void;
+  onUndoQuickAdd: (entryId: string) => void;
   onWater: () => void;
+  onUndoWater: () => void;
+  onWeighIn: () => void;
 }) {
   const bottomInset = useBottomInset();
   const [slot, setSlot] = useState<MealSlot>(props.view.next?.slot ?? 'lunch');
   const [text, setText] = useState('');
+  const [typing, setTyping] = useState(false);
   const [micHint, setMicHint] = useState(false);
+  const [showFavourites, setShowFavourites] = useState(false);
+  const [snack, setSnack] = useState<{ message: string; undo: () => void } | null>(null);
   const favourites = useTodayStore((s) => s.favourites);
   const days = useTodayStore((s) => s.days);
+  // Log again: most recent first, one pill per meal name.
+  const seenNames = new Set<string>();
   const recents = Object.values(days)
     .flatMap((d) => d.logs)
-    .slice(-3)
-    .reverse();
-  const favMeals = SEED_MEALS.filter((m) => favourites.includes(m.id)).slice(0, 3);
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .filter((log) => {
+      const name = log.items[0]?.name ?? '';
+      if (!name || seenNames.has(name.toLowerCase())) return false;
+      seenNames.add(name.toLowerCase());
+      return true;
+    })
+    .slice(0, 6);
+  const favMeals = SEED_MEALS.filter((m) => favourites.includes(m.id));
+
+  const glasses = props.view.totals?.glassesDrunk ?? 0;
+  const glassesTarget = props.view.profile?.plan.waterGlasses ?? 8;
+
+  React.useEffect(() => {
+    if (props.visible) {
+      setSlot(props.view.next?.slot ?? 'lunch');
+      setSnack(null);
+      setMicHint(false);
+    }
+  }, [props.visible]);
+
+  React.useEffect(() => {
+    if (!snack) return;
+    const timer = setTimeout(() => setSnack(null), 6000);
+    return () => clearTimeout(timer);
+  }, [snack]);
 
   const quickEntry = (
     name: string,
@@ -96,207 +127,363 @@ export function LogSheet(props: {
     createdAt: new Date().toISOString(),
   });
 
+  const addWithUndo = (entry: FoodLogEntry) => {
+    props.onQuickAdd(entry);
+    setSnack({
+      message: `Added ${entry.items[0]?.name ?? 'meal'}`,
+      undo: () => props.onUndoQuickAdd(entry.id),
+    });
+  };
+
+  const photoQuotaLine = props.guestMode
+    ? 'Free account needed'
+    : props.photoLeft == null
+      ? 'Unlimited with Premium'
+      : `${props.photoLeft} of 3 free today`;
+  const menuQuotaLine = props.guestMode
+    ? 'Free account needed'
+    : props.menuLeft == null
+      ? 'Unlimited with Premium'
+      : props.menuLeft > 0
+        ? `${props.menuLeft} free scan this week`
+        : 'Free scan used this week';
+
+  const tile = (opts: {
+    label: string;
+    caption: string;
+    icon: React.ComponentProps<typeof Icon>['name'];
+    quotaLine?: string;
+    quotaColor?: string;
+    extra?: React.ReactNode;
+    cornerBadge?: React.ReactNode;
+    onPress: () => void;
+    accessibilityLabel: string;
+  }) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={opts.accessibilityLabel}
+      onPress={opts.onPress}
+      style={styles.logTile}
+    >
+      <View style={styles.logTileIcon}>
+        <Icon name={opts.icon} size={24} color={c.evergreen} />
+      </View>
+      {opts.cornerBadge}
+      <View style={{ gap: 2 }}>
+        <Text style={t.labelSm}>{opts.label}</Text>
+        <Text style={t.caption}>{opts.caption}</Text>
+        {opts.quotaLine ? (
+          <Text style={[t.caption, { color: opts.quotaColor ?? c.evergreen, paddingTop: 2 }]}>
+            {opts.quotaLine}
+          </Text>
+        ) : null}
+        {opts.extra}
+      </View>
+    </Pressable>
+  );
+
+  const mealPill = (opts: {
+    key: string;
+    name: string;
+    kcalLow: number;
+    kcalHigh: number;
+    recipeId?: string;
+    mealId?: string;
+    onAdd: () => void;
+  }) => (
+    <View key={opts.key} style={styles.logAgainPill}>
+      <MealThumb id={opts.mealId} recipeId={opts.recipeId} name={opts.name} size={36} radius={18} />
+      <View style={{ maxWidth: 150 }}>
+        <Text style={t.labelSm} numberOfLines={1}>
+          {opts.name}
+        </Text>
+        <Text style={t.caption}>
+          {opts.kcalLow}–{opts.kcalHigh} kcal
+        </Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${opts.name} to ${SLOT_LABELS[slot]}`}
+        onPress={opts.onAdd}
+        style={styles.logAgainAdd}
+      >
+        <Icon name="plus" size={20} color={c.evergreen} />
+      </Pressable>
+    </View>
+  );
+
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.contextRow}>
-          <View style={styles.contextPill}>
-            <Text style={[t.labelSm, { color: '#FFFFFF' }]}>Quick log</Text>
-          </View>
+      <View style={styles.logBackdrop}>
+        <View style={styles.logCloseRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel="Close quick log"
             onPress={props.onClose}
-            style={styles.closeCircle}
+            style={styles.logCloseCircle}
           >
-            <Icon name="close" size={20} color="#FFFFFF" />
+            <View style={{ transform: [{ rotate: '45deg' }] }}>
+              <Icon name="plus" size={28} color={c.ink} />
+            </View>
           </Pressable>
         </View>
-        <View style={[styles.sheet, { paddingBottom: 24 + bottomInset }]}>
+        <View style={[styles.sheet, styles.logSheet, { paddingBottom: 16 + bottomInset }]}>
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={{ gap: 16, paddingBottom: 8 }}>
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                {SLOTS.map((s) => (
-                  <Pressable
-                    key={s}
-                    accessibilityRole="button"
-                    accessibilityLabel={SLOT_LABELS[s]}
-                    accessibilityState={{ selected: slot === s }}
-                    onPress={() => setSlot(s)}
-                    style={[
-                      styles.slotChip,
-                      slot === s && { backgroundColor: c.evergreen, borderColor: c.evergreen },
-                    ]}
-                  >
-                    <Text style={[t.labelSm, { color: slot === s ? '#FFFFFF' : c.ink }]}>
-                      {SLOT_LABELS[s]}
-                    </Text>
-                  </Pressable>
-                ))}
+            <View style={{ gap: 12, paddingBottom: 4 }}>
+              <View style={{ gap: 8 }}>
+                <Text style={[t.headline, { fontSize: 22, lineHeight: 28 }]}>Log something</Text>
+                <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="radiogroup">
+                  {SLOTS.map((s) => (
+                    <Pressable
+                      key={s}
+                      accessibilityRole="button"
+                      accessibilityLabel={SLOT_LABELS[s]}
+                      accessibilityState={{ selected: slot === s }}
+                      onPress={() => setSlot(s)}
+                      style={[
+                        styles.logSlotChip,
+                        slot === s
+                          ? { backgroundColor: c.evergreen, borderColor: c.evergreen }
+                          : { backgroundColor: c.mist, borderColor: c.line },
+                      ]}
+                    >
+                      <Text style={[t.labelSm, { color: slot === s ? '#FFFFFF' : c.ink }]}>
+                        {SLOT_LABELS[s]}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-              <View style={styles.textInputWrap}>
-                <TextInput
-                  accessibilityLabel="Describe what you ate"
-                  value={text}
-                  onChangeText={setText}
-                  placeholder="Tell us what you ate… e.g. chicken wrap and a latte"
-                  placeholderTextColor={c.slate}
-                  style={[t.body, { flex: 1, minHeight: 48 }]}
-                  returnKeyType="done"
-                  onSubmitEditing={() => text.trim() && props.onText(text.trim(), slot)}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Voice input"
-                  onPress={() => setMicHint(true)}
-                  style={{
-                    minWidth: 44,
-                    minHeight: 44,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon name="microphone-outline" size={22} color={c.slate} />
-                </Pressable>
+
+              <View style={{ gap: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  {tile({
+                    label: 'Snap a photo',
+                    caption: 'AI estimates your plate',
+                    icon: 'camera-outline',
+                    quotaLine: photoQuotaLine,
+                    onPress: () => props.onPhoto(slot),
+                    accessibilityLabel: 'Snap a photo of your food',
+                  })}
+                  {tile({
+                    label: 'Type it',
+                    caption: 'e.g. chicken wrap and a latte',
+                    icon: 'note-edit-outline',
+                    onPress: () => setTyping(true),
+                    accessibilityLabel: 'Type what you ate',
+                    cornerBadge: (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Voice input"
+                        onPress={() => setMicHint(true)}
+                        hitSlop={10}
+                        style={styles.logMicBadge}
+                      >
+                        <Icon name="microphone-outline" size={14} color={c.evergreen} />
+                      </Pressable>
+                    ),
+                  })}
+                  {tile({
+                    label: 'Add water',
+                    caption: '+1 glass (250 ml)',
+                    icon: 'water-outline',
+                    onPress: () => {
+                      props.onWater();
+                      setSnack({
+                        message: 'Added 1 glass of water',
+                        undo: props.onUndoWater,
+                      });
+                    },
+                    accessibilityLabel: 'Add one glass of water',
+                    extra: (
+                      <View style={styles.logWaterPill}>
+                        <Text style={[t.caption, { color: '#00354A' }]}>
+                          {glasses >= glassesTarget
+                            ? `${glasses} of ${glassesTarget} · goal hit`
+                            : `${glasses} → ${glasses + 1} of ${glassesTarget}`}
+                        </Text>
+                      </View>
+                    ),
+                  })}
+                </View>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  {tile({
+                    label: 'Scan a menu',
+                    caption: 'Best picks when eating out',
+                    icon: 'receipt-text-outline',
+                    quotaLine: menuQuotaLine,
+                    onPress: () => props.onMenu(slot),
+                    accessibilityLabel: 'Scan a menu',
+                  })}
+                  {tile({
+                    label: 'Weigh in',
+                    caption: 'Updates your future body',
+                    icon: 'scale-bathroom',
+                    onPress: props.onWeighIn,
+                    accessibilityLabel: 'Weigh in',
+                  })}
+                  {tile({
+                    label: 'Favourites',
+                    caption: 'Your saved meals',
+                    icon: 'star-outline',
+                    onPress: () => setShowFavourites((v) => !v),
+                    accessibilityLabel: 'Favourites, your saved meals',
+                  })}
+                </View>
               </View>
+
               {micHint ? (
                 <Text style={t.caption}>Voice logging is coming soon — type it for now.</Text>
               ) : null}
+
+              {typing ? (
+                <View style={{ gap: 8 }}>
+                  <View style={styles.textInputWrap}>
+                    <TextInput
+                      accessibilityLabel="Describe what you ate"
+                      autoFocus
+                      value={text}
+                      onChangeText={setText}
+                      placeholder="Tell us what you ate… e.g. chicken wrap and a latte"
+                      placeholderTextColor={c.slate}
+                      style={[t.body, { flex: 1, minHeight: 48 }]}
+                      returnKeyType="done"
+                      onSubmitEditing={() => text.trim() && props.onText(text.trim(), slot)}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Voice input"
+                      onPress={() => setMicHint(true)}
+                      style={{
+                        minWidth: 44,
+                        minHeight: 44,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon name="microphone-outline" size={22} color={c.slate} />
+                    </Pressable>
+                  </View>
+                  {text.trim() ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Log by text"
+                      onPress={() => props.onText(text.trim(), slot)}
+                      style={styles.primaryButton}
+                    >
+                      <Text style={t.labelLg}>
+                        {props.guestMode ? 'Log by text · free account' : 'Log by text'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+
               {props.guestMode ? (
                 <View style={styles.guestHint}>
                   <Icon name="lock-outline" size={16} color={c.evergreen} />
                   <Text style={[t.caption, { flex: 1 }]}>
                     AI text, photo and menu logging need a free account. Recents, favourites and
-                    water below work without one — any time of day.
+                    water work without one — any time of day.
                   </Text>
                 </View>
               ) : null}
-              {text.trim() ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Log by text"
-                  onPress={() => props.onText(text.trim(), slot)}
-                  style={styles.primaryButton}
-                >
-                  <Text style={t.labelLg}>
-                    {props.guestMode ? 'Log by text · free account' : 'Log by text'}
-                  </Text>
-                </Pressable>
+              {!props.view.online ? (
+                <Text style={t.caption}>
+                  You're offline — water, weigh-ins and one-tap meals still save and sync later. AI
+                  logging needs internet.
+                </Text>
               ) : null}
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Take a photo of your food"
-                  onPress={() => props.onPhoto(slot)}
-                  style={styles.actionTile}
-                >
-                  <Icon name="camera-outline" size={28} color={c.evergreen} />
-                  <Text style={t.labelLg}>Take a photo</Text>
-                  <Text style={t.caption}>
-                    {props.guestMode
-                      ? 'Free account needed'
-                      : props.photoLeft == null
-                        ? 'Unlimited with Premium'
-                        : `${props.photoLeft} free photos left today`}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Scan a menu"
-                  onPress={() => props.onMenu(slot)}
-                  style={styles.actionTile}
-                >
-                  <Icon name="book-open-variant" size={28} color={c.evergreen} />
-                  <Text style={t.labelLg}>Scan a menu</Text>
-                  <Text style={t.caption}>
-                    {props.guestMode
-                      ? 'Free account needed'
-                      : props.menuLeft == null
-                        ? 'Unlimited with Premium'
-                        : `${props.menuLeft} free scan left this week`}
-                  </Text>
-                </Pressable>
-              </View>
+
+              {showFavourites ? (
+                <View style={{ gap: 4 }}>
+                  <Text style={[t.labelSm, { color: c.slate }]}>Favourites</Text>
+                  {favMeals.length > 0 ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 12, paddingVertical: 2 }}
+                    >
+                      {favMeals.map((meal) =>
+                        mealPill({
+                          key: meal.id,
+                          name: meal.title,
+                          kcalLow: Math.round(meal.kcal * 0.95),
+                          kcalHigh: Math.round(meal.kcal * 1.05),
+                          mealId: meal.id,
+                          onAdd: () =>
+                            addWithUndo(
+                              quickEntry(
+                                meal.title,
+                                meal.kcal,
+                                meal.proteinG,
+                                meal.carbsG,
+                                meal.fatG,
+                                meal.fibreG,
+                                'favourite',
+                                meal.id,
+                              ),
+                            ),
+                        }),
+                      )}
+                    </ScrollView>
+                  ) : (
+                    <Text style={t.caption}>
+                      No favourites yet — tap the star on a meal to save it here.
+                    </Text>
+                  )}
+                </View>
+              ) : null}
+
               {recents.length > 0 ? (
-                <View style={{ gap: 8 }}>
-                  <Text style={t.title}>Recent</Text>
-                  {recents.map((log) => (
-                    <View key={log.id} style={styles.quickRow}>
-                      <MealThumb recipeId={log.recipeId} name={log.items[0]?.name} size={48} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={t.body}>{log.items[0]?.name}</Text>
-                        <Text style={t.caption}>
-                          {log.items[0]?.kcalLow}–{log.items[0]?.kcalHigh} kcal
-                        </Text>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${log.items[0]?.name} again`}
-                        onPress={() =>
-                          props.onQuickAdd({
+                <View style={{ gap: 4 }}>
+                  <Text style={[t.labelSm, { color: c.slate }]}>Log again</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 12, paddingVertical: 2 }}
+                  >
+                    {recents.map((log) =>
+                      mealPill({
+                        key: log.id,
+                        name: log.items[0]?.name ?? 'Meal',
+                        kcalLow: log.items[0]?.kcalLow ?? log.totalKcal,
+                        kcalHigh: log.items[0]?.kcalHigh ?? log.totalKcal,
+                        recipeId: log.recipeId,
+                        onAdd: () =>
+                          addWithUndo({
                             ...log,
                             id: newId(),
                             date: props.view.date,
                             slot,
                             source: 'recent',
                             createdAt: new Date().toISOString(),
-                          })
-                        }
-                        style={styles.addCircle}
-                      >
-                        <Icon name="plus" size={20} color={c.evergreen} />
-                      </Pressable>
-                    </View>
-                  ))}
+                          }),
+                      }),
+                    )}
+                  </ScrollView>
                 </View>
               ) : null}
-              {favMeals.length > 0 ? (
-                <View style={{ gap: 8 }}>
-                  <Text style={t.title}>Favourites</Text>
-                  {favMeals.map((meal) => (
-                    <View key={meal.id} style={styles.quickRow}>
-                      <MealThumb id={meal.id} name={meal.title} size={48} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={t.body}>{meal.title}</Text>
-                        <Text style={t.caption}>
-                          {Math.round(meal.kcal * 0.95)}–{Math.round(meal.kcal * 1.05)} kcal
-                        </Text>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${meal.title}`}
-                        onPress={() =>
-                          props.onQuickAdd(
-                            quickEntry(
-                              meal.title,
-                              meal.kcal,
-                              meal.proteinG,
-                              meal.carbsG,
-                              meal.fatG,
-                              meal.fibreG,
-                              'favourite',
-                              meal.id,
-                            ),
-                          )
-                        }
-                        style={styles.addCircle}
-                      >
-                        <Icon name="plus" size={20} color={c.evergreen} />
-                      </Pressable>
-                    </View>
-                  ))}
+
+              {snack ? (
+                <View style={styles.logSnackbar} accessibilityLiveRegion="polite">
+                  <Text style={[t.body, { color: '#FFFFFF', flex: 1 }]} numberOfLines={1}>
+                    {snack.message}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Undo"
+                    onPress={() => {
+                      snack.undo();
+                      setSnack(null);
+                    }}
+                    style={styles.logSnackbarUndo}
+                  >
+                    <Text style={[t.labelSm, { color: c.lime }]}>Undo</Text>
+                  </Pressable>
                 </View>
               ) : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Add one glass of water"
-                onPress={props.onWater}
-                style={styles.waterButton}
-              >
-                <Icon name="water" size={20} color="#38BDF8" />
-                <Text style={[t.labelLg, { color: c.evergreen }]}>+1 glass water</Text>
-              </Pressable>
             </View>
           </ScrollView>
         </View>
@@ -384,10 +571,7 @@ export function AiResultSheet(props: {
                         ]}
                       >
                         <Text
-                          style={[
-                            t.labelSm,
-                            { color: item.portion === p ? '#FFFFFF' : c.slate },
-                          ]}
+                          style={[t.labelSm, { color: item.portion === p ? '#FFFFFF' : c.slate }]}
                         >
                           {p}
                         </Text>
@@ -463,11 +647,11 @@ export function CameraCapture(props: {
     setBusy(true);
     setCameraError(null);
     try {
-      const resized = await ImageManipulator.manipulateAsync(
-        uri,
-        [{ resize: { width: 1024 } }],
-        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-      );
+      const resized = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1024 } }], {
+        compress: 0.8,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      });
       if (resized.base64) props.onCapture(resized.base64, resized.uri);
       else setCameraError('That photo could not be read. Try again or upload another.');
     } catch {
@@ -509,8 +693,8 @@ export function CameraCapture(props: {
           <View style={styles.cameraFallback}>
             <Icon name="camera-outline" size={48} color="#FFFFFF" />
             <Text style={[t.body, { color: '#FFFFFF', textAlign: 'center' }]}>
-              NextMe needs camera access to log food photos. Photos are analysed and
-              deleted — never stored.
+              NextMe needs camera access to log food photos. Photos are analysed and deleted — never
+              stored.
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -620,7 +804,9 @@ export function LimitSheet(props: {
             <Icon name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-        <View style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}>
+        <View
+          style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}
+        >
           <View style={styles.handle} />
           <View style={styles.limitIcon}>
             <Icon
@@ -687,7 +873,9 @@ export function AiFailureSheet(props: {
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}>
+        <View
+          style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}
+        >
           <View style={styles.handle} />
           <View style={styles.limitIcon}>
             <Icon name="magnify" size={36} color={c.evergreen} />
@@ -754,12 +942,7 @@ export function GuestAiPromptSheet(props: {
 }) {
   const bottomInset = useBottomInset();
   return (
-    <Modal
-      visible={props.visible}
-      transparent
-      animationType="slide"
-      onRequestClose={props.onClose}
-    >
+    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
       <View style={styles.backdrop}>
         <View style={styles.contextRow}>
           <View style={styles.contextPill}>
@@ -780,8 +963,8 @@ export function GuestAiPromptSheet(props: {
             Create a free account to use AI logging
           </Text>
           <Text style={t.bodySlate}>
-            AI text, photo and menu logging run on your account quota, so they need a free
-            account. Your guest plan and logs move over — nothing is lost.
+            AI text, photo and menu logging run on your account quota, so they need a free account.
+            Your guest plan and logs move over — nothing is lost.
           </Text>
           {[
             'Back up your plan online — never lose your progress',
@@ -810,8 +993,8 @@ export function GuestAiPromptSheet(props: {
             <Text style={[t.labelSm, { color: c.evergreen }]}>Not now</Text>
           </Pressable>
           <Text style={[t.caption, { textAlign: 'center' }]}>
-            One-tap meals, recents, water and weigh-ins keep working without an account — any
-            time of day.
+            One-tap meals, recents, water and weigh-ins keep working without an account — any time
+            of day.
           </Text>
         </View>
       </View>
@@ -830,6 +1013,118 @@ export function LoadingOverlay(props: { label: string }) {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(20,32,28,0.4)', justifyContent: 'flex-end' },
+  // D1 log sheet (Imran's Stitch HTML, 16 Dec 2026): ink/55 scrim, floating
+  // coral × above the sheet, 4 meal chips, 3×2 tiles, Log-again pills, ink
+  // undo snackbar. Fills opaque (no translucent Android shadow artifact).
+  logBackdrop: { flex: 1, backgroundColor: 'rgba(20,32,28,0.55)', justifyContent: 'flex-end' },
+  logCloseRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  logCloseCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: c.coral,
+    borderWidth: 4,
+    borderColor: '#F7F9F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: c.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  logSheet: { paddingTop: 12, maxHeight: '92%' },
+  logSlotChip: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  logTile: {
+    flex: 1,
+    minHeight: 132,
+    backgroundColor: c.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: c.line,
+    padding: 12,
+    justifyContent: 'space-between',
+    gap: 4,
+    shadowColor: c.ink,
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  logTileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: c.evergreenTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logMicBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    backgroundColor: c.mist,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logWaterPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#E3F3FF',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 2,
+  },
+  logAgainPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: c.mist,
+    borderWidth: 1,
+    borderColor: c.line,
+    borderRadius: 999,
+    paddingLeft: 6,
+    paddingRight: 4,
+    paddingVertical: 4,
+  },
+  logAgainAdd: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: c.evergreenTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logSnackbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: c.ink,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  logSnackbarUndo: {
+    minHeight: 36,
+    paddingHorizontal: 8,
+    justifyContent: 'center',
+  },
   contextRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -868,15 +1163,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 16,
   },
-  slotChip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: c.line,
-    backgroundColor: c.surface,
-    paddingHorizontal: 14,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   textInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -896,28 +1182,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  actionTile: {
-    flex: 1,
-    ...card,
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 16,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    ...card,
-    paddingVertical: 12,
-  },
-  addCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: c.evergreenTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   guestHint: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -926,17 +1190,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
-  },
-  waterButton: {
-    minHeight: 52,
-    borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#38BDF8',
-    backgroundColor: c.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
   },
   resultPhoto: {
     position: 'absolute',

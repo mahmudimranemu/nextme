@@ -655,13 +655,15 @@ export default function TodayScreen() {
         onPhoto={openPhoto}
         onMenu={openMenu}
         onQuickAdd={(entry) => {
+          // D1: sheet stays open, ink snackbar inside offers Undo.
           view.actions.addEntry(entry);
-          setLogOpen(false);
-          setNotice(`${entry.items[0]?.name ?? 'Meal'} logged.`);
         }}
-        onWater={() => {
-          view.actions.addWater(250);
+        onUndoQuickAdd={(entryId) => view.actions.deleteEntry(entryId)}
+        onWater={() => view.actions.addWater(250)}
+        onUndoWater={() => view.actions.addWater(-250)}
+        onWeighIn={() => {
           setLogOpen(false);
+          setWeighOpen(true);
         }}
       />
       <CameraCapture
