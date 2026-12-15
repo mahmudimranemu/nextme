@@ -57,6 +57,11 @@ import {
   t,
   type IconName,
 } from '../../src/features/onboarding/stitch';
+import {
+  activateGuestToday,
+  draftToLocalProfile,
+  migrateGuestToAccount,
+} from '../../src/features/onboarding/guest';
 import { useOnboardingStore } from '../../src/features/onboarding/store';
 import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import goalImage from '../../assets/welcome-goal.png';
@@ -117,7 +122,8 @@ const PROGRESS_STEP: Partial<Record<OnboardingStepId, number>> = {
 
 export default function OnboardingScreen() {
   const router = useRouter();
-  const { draft, update, goToStep, markCompleted } = useOnboardingStore();
+  const { draft, update, goToStep, markCompleted, guestMode, setGuestMode, markGuestCompleted } =
+    useOnboardingStore();
   const { session } = useSession();
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [saving, setSaving] = useState(false);
@@ -156,6 +162,18 @@ export default function OnboardingScreen() {
 
   const finishOnboarding = async (draftOverride?: OnboardingDraft) => {
     setSaveError(null);
+    // Guest mode: save the plan on this phone only — no account, no Supabase.
+    if (guestMode && !session) {
+      if (!planResult?.ok) {
+        setSaveError('Your plan needs a quick fix in the earlier steps. Your answers are saved.');
+        return;
+      }
+      const finalDraft = draftOverride ?? draft;
+      markGuestCompleted(finalDraft, planResult.plan);
+      activateGuestToday(draftToLocalProfile(finalDraft, planResult.plan, timeZone));
+      router.replace('/(tabs)/today');
+      return;
+    }
     if (!isSupabaseConfigured || !supabase) {
       setSaveError(
         'The app is not connected to Supabase yet (missing .env). Your answers are saved on this phone — add the keys and tap again.',
@@ -197,10 +215,18 @@ export default function OnboardingScreen() {
   if (stepId === 'A2') {
     return (
       <WelcomeScreen
-        onStart={goNext}
+        onStart={() => {
+          setGuestMode(false);
+          goNext();
+        }}
         onSignIn={() => {
+          setGuestMode(false);
           setAuthMode('signin');
           goToStep('B17');
+        }}
+        onContinueAsGuest={() => {
+          setGuestMode(true);
+          goNext();
         }}
       />
     );
@@ -266,7 +292,25 @@ export default function OnboardingScreen() {
         authMode={authMode}
         setAuthMode={setAuthMode}
         sessionEmail={session?.user.email ?? null}
+        guestMode={guestMode}
+        onContinueAsGuest={() => {
+          setGuestMode(true);
+          goToStep('B18');
+        }}
         onSignedIn={async (userId) => {
+          // Completed guest creating an account: migrate local plan + logs.
+          try {
+            if (await migrateGuestToAccount(userId, timeZone)) {
+              router.replace('/(tabs)/today');
+              return;
+            }
+          } catch {
+            setSaveError(
+              'Your account is ready, but we could not move your guest plan over yet. ' +
+                'It is still saved on this phone — check your connection and sign in again.',
+            );
+            return;
+          }
           try {
             if (await hasCompletedProfile(userId)) {
               router.replace('/(tabs)/today');
@@ -294,6 +338,8 @@ interface StepProps {
   setAuthMode: (mode: 'signup' | 'signin') => void;
   sessionEmail: string | null;
   onSignedIn: (userId: string) => Promise<void>;
+  onContinueAsGuest: () => void;
+  guestMode: boolean;
   saveError: string | null;
 }
 
@@ -1399,6 +1445,9 @@ function StepBodyPart2(props: StepProps) {
           <Text style={[t.caption, { textAlign: 'center' }]}>
             Premium billing is not switched on yet — everything in this version is free, and final
             local prices will come from Google Play. Cancel anytime.
+            {props.guestMode
+              ? ' Premium will need a free account first so it can attach to you.'
+              : ''}
           </Text>
           <Text style={[t.caption, { textAlign: 'center' }]}>
             Restore purchase · Terms · Privacy
@@ -1498,6 +1547,12 @@ function StepBodyPart2(props: StepProps) {
               </View>
             </View>
           </SectionCard>
+          {props.guestMode ? (
+            <InfoCard
+              title="No account needed"
+              message="Your plan will be saved only on this phone. Create a free account anytime in Profile to back it up and unlock AI logging."
+            />
+          ) : null}
           <SectionCard>
             <Text style={t.title}>What happens next</Text>
             {[
@@ -2590,6 +2645,15 @@ function AccountStep(props: StepProps) {
           () => comingSoon('Google'),
         )}
         {socialButton(
+          'Continue without an account',
+          'transparent',
+          sc.evergreen,
+          2,
+          sc.evergreen,
+          <Icon name="account-off-outline" size={20} color={sc.evergreen} />,
+          () => props.onContinueAsGuest(),
+        )}
+        {socialButton(
           'Continue with email',
           'transparent',
           sc.evergreen,
@@ -2671,6 +2735,10 @@ function AccountStep(props: StepProps) {
         </>
       ) : null}
       {error ? <ErrorCard message={error} /> : null}
+      <Text style={[t.caption, { textAlign: 'center' }]}>
+        Without an account your plan and logs stay only on this phone — no backup if you
+        lose it, and AI logging needs a free account. You can create one anytime in Profile.
+      </Text>
       <Text style={[t.caption, { textAlign: 'center' }]}>
         NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
       </Text>

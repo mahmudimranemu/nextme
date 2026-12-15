@@ -15,7 +15,7 @@
       project pauses after ~1 week inactive and has no backups.
 - [ ] Deploy Edge Functions: analyze-text, analyze-photo, scan-menu,
       revenuecat-webhook, export-data, delete-account.
-- [ ] Secrets: `AI_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` (never in app).
+- [ ] Secrets: `GROQ_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` (never in app).
 - [ ] RevenueCat + Play products `nextme_premium_yearly/monthly`;
       `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in `.env`.
 - [ ] Turn Supabase confirm-email back ON if disabled for testing.

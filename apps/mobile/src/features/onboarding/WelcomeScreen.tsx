@@ -21,7 +21,11 @@ const c = palette;
 const MIN_SPLIT = 0.15;
 const MAX_SPLIT = 0.85;
 
-export function WelcomeScreen(props: { onStart: () => void; onSignIn: () => void }) {
+export function WelcomeScreen(props: {
+  onStart: () => void;
+  onSignIn: () => void;
+  onContinueAsGuest: () => void;
+}) {
   const [split, setSplit] = useState(0.5);
   const [hero, setHero] = useState({ width: 0, height: 0 });
   const heroWidthRef = useRef(0);
@@ -140,6 +144,15 @@ export function WelcomeScreen(props: { onStart: () => void; onSignIn: () => void
             style={styles.textButton}
           >
             <Text style={styles.textButtonText}>I already have an account</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continue without an account"
+            onPress={props.onContinueAsGuest}
+            style={styles.guestButton}
+          >
+            <Text style={styles.guestButtonText}>Continue without an account</Text>
           </Pressable>
 
           <Text style={styles.caption}>
@@ -301,6 +314,21 @@ const styles = StyleSheet.create({
   },
   textButton: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   textButtonText: { ...labelSm, color: c.evergreen },
+  guestButton: {
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: c.evergreen,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestButtonText: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 15,
+    lineHeight: 20,
+    color: c.evergreen,
+  },
   caption: {
     fontFamily: 'Inter_400Regular',
     fontSize: 12,

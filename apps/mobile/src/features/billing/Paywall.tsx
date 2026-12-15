@@ -36,6 +36,9 @@ export function Paywall(props: {
   visible: boolean;
   onClose: () => void;
   onPurchased?: () => void;
+  /** Guests must create an account before Premium can attach to them. */
+  guestMode?: boolean;
+  onRequireAccount?: () => void;
 }) {
   const [plans, setPlans] = useState<PlanOption[]>([]);
   const [stub, setStub] = useState(true);
@@ -56,6 +59,10 @@ export function Paywall(props: {
   const selectedPlan = plans.find((p) => p.productId === selected) ?? plans[0];
 
   const buy = async () => {
+    if (props.guestMode) {
+      props.onRequireAccount?.();
+      return;
+    }
     if (!selectedPlan) return;
     setBusy(true);
     const result = await purchasePlan(selectedPlan);
@@ -150,7 +157,12 @@ export function Paywall(props: {
               </Pressable>
             ))
           )}
-          {stub ? (
+          {props.guestMode ? (
+            <Text style={[t.caption, { textAlign: 'center' }]}>
+              Premium needs a free account first, so your subscription and progress stay
+              backed up. Your guest plan moves over with you.
+            </Text>
+          ) : stub ? (
             <Text style={[t.caption, { textAlign: 'center' }]}>
               Premium preview — prices appear here once the Play Store products are live.
             </Text>
@@ -162,15 +174,21 @@ export function Paywall(props: {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Start my 7-day free trial"
+            accessibilityLabel={
+              props.guestMode
+                ? 'Create account to go Premium'
+                : 'Start my 7-day free trial'
+            }
             disabled={busy}
             onPress={() => void buy()}
             style={[styles.primaryButton, busy && { opacity: 0.6 }]}
           >
             <Text style={t.labelLg}>
-              {selectedPlan?.trialLabel
-                ? 'Start my 7-day free trial'
-                : 'Go Premium'}
+              {props.guestMode
+                ? 'Create account to go Premium'
+                : selectedPlan?.trialLabel
+                  ? 'Start my 7-day free trial'
+                  : 'Go Premium'}
             </Text>
           </Pressable>
           <Text style={[t.caption, { textAlign: 'center' }]}>
@@ -189,7 +207,9 @@ export function Paywall(props: {
               accessibilityRole="button"
               accessibilityLabel="Restore purchase"
               onPress={() =>
-                void restorePurchases().then((r) => setMessage(r.message))
+                props.guestMode
+                  ? setMessage('Create a free account first, then restore your purchase.')
+                  : void restorePurchases().then((r) => setMessage(r.message))
               }
               style={styles.textButton}
             >

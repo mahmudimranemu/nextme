@@ -16,3 +16,4 @@ export * from './billing.js';
 export * from './recipes.js';
 export * from './progress.js';
 export * from './privacy.js';
+export * from './guest.js';

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { FoodLogEntry, PendingMutation } from '@nextme/domain';
+import { GUEST_USER_ID, type FoodLogEntry, type PendingMutation } from '@nextme/domain';
 import { queueReducer } from '@nextme/domain';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -29,6 +29,8 @@ interface TodayState {
   photoUsed: { date: string | null; used: number };
   menuUsed: { week: string | null; used: number };
   setUser: (userId: string | null) => void;
+  /** Guest → account: keep all local data, swap identity, queue migration. */
+  adoptGuestData: (userId: string, mutations: PendingMutation[]) => void;
   setProfile: (profile: SavedProfile | null, premium?: boolean) => void;
   setDay: (date: string, day: DayCache) => void;
   setWeighIn: (date: string, kg: number) => void;
@@ -65,6 +67,17 @@ export const useTodayStore = create<TodayState>()(
       ...empty,
       setUser: (userId) =>
         set((s) => (s.userId === userId ? s : { ...empty, userId })),
+      adoptGuestData: (userId, mutations) =>
+        set((s) => ({
+          userId,
+          // Guest-era queue entries are superseded by the migration replay
+          // (same idempotent keys), so start the queue from the migration.
+          queue: mutations.reduce(
+            (queue, mutation) => queueReducer(queue, { type: 'enqueue', mutation }),
+            [] as PendingMutation[],
+          ),
+          premium: s.premium,
+        })),
       setProfile: (profile, premium) =>
         set((s) => ({ profile, premium: premium ?? s.premium })),
       setDay: (date, day) => set((s) => ({ days: { ...s.days, [date]: day } })),
@@ -73,6 +86,9 @@ export const useTodayStore = create<TodayState>()(
       setLoggedDates: (loggedDates) => set({ loggedDates }),
       enqueue: (mutation) =>
         set((s) => {
+          // Guests are local-only: no cloud queue to spin or retry. Their
+          // data migrates from days/weighIns/favourites on sign-up.
+          if (s.userId === GUEST_USER_ID) return s;
           // Profile field updates merge instead of replacing, so a streak
           // write-back never clobbers a pending settings save (same key).
           if (mutation.kind === 'update_profile') {

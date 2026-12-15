@@ -13,6 +13,7 @@ import {
   rankNextMeals,
   redistributeRemaining,
   scaleEntryPortion,
+  shouldSyncToCloud,
   streakFromLogDates,
   waterPacing,
   weekdayOfDate,
@@ -44,6 +45,8 @@ import {
 } from '../../data/todayRepository';
 import { rescheduleAll } from '../../lib/reminders';
 import { useSession } from '../auth/useSession';
+import { activateGuestToday, draftToLocalProfile } from '../onboarding/guest';
+import { useOnboardingStore } from '../onboarding/store';
 import { SEED_MEALS, type SeedMeal } from './mealCatalogue';
 import { newId, useTodayStore } from './store';
 
@@ -97,6 +100,8 @@ function toProfileView(saved: SavedProfile): ProfileView | null {
 
 export interface TodayView {
   loading: boolean;
+  /** Using the app without an account; data is local-only. */
+  guestMode: boolean;
   profile: ProfileView | null;
   premium: boolean;
   online: boolean;
@@ -145,6 +150,7 @@ export function useToday(): TodayView {
   const flushing = useRef(false);
 
   const userId = session?.user.id ?? null;
+  const guestMode = useOnboardingStore((s) => s.guestMode) && !session;
   const profile = useMemo(
     () => (store.profile ? toProfileView(store.profile) : null),
     [store.profile],
@@ -158,7 +164,13 @@ export function useToday(): TodayView {
 
   // ----- sync engine -----
   const flushQueue = useCallback(async () => {
-    if (!userId || flushing.current || !isSupabaseConfigured) return;
+    if (
+      !userId ||
+      flushing.current ||
+      !isSupabaseConfigured ||
+      !shouldSyncToCloud({ guestMode, hasSession: Boolean(session) })
+    )
+      return;
     flushing.current = true;
     try {
       // Snapshot; mutations enqueued during flush are handled next pass.
@@ -177,9 +189,24 @@ export function useToday(): TodayView {
     } finally {
       flushing.current = false;
     }
-  }, [userId]);
+  }, [userId, guestMode, session]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  // Guest: profile comes from the local onboarding answers, never Supabase.
+  useEffect(() => {
+    if (!guestMode) return;
+    const onboarding = useOnboardingStore.getState();
+    const todayState = useTodayStore.getState();
+    if (onboarding.guestDraft && onboarding.completedPlan && !todayState.profile) {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      activateGuestToday(
+        draftToLocalProfile(onboarding.guestDraft, onboarding.completedPlan, tz),
+      );
+    } else if (todayState.profile) {
+      activateGuestToday(todayState.profile);
+    }
+  }, [guestMode]);
 
   // Load profile + today from Supabase, merging with local pending state.
   useEffect(() => {
@@ -584,6 +611,7 @@ export function useToday(): TodayView {
 
   return {
     loading: sessionLoading || (!profile && Boolean(userId)),
+    guestMode,
     profile,
     premium: store.premium,
     online,
@@ -602,7 +630,7 @@ export function useToday(): TodayView {
     alternatives,
     slotBudgets,
     pacing,
-    pendingCount: store.queue.length,
+    pendingCount: guestMode ? 0 : store.queue.length,
     syncError,
     actions,
   };

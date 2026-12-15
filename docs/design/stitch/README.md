@@ -67,7 +67,7 @@ Vision circle).
 | J2 | AI couldn't recognise | AiFailureSheet: retake or type it; "didn't use a free photo log" |
 
 AI runs in Supabase Edge Functions (`analyze-text`, `analyze-photo`) with the
-key in Edge Function secrets (`AI_API_KEY`). No key yet → 503
+key in Edge Function secrets (`GROQ_API_KEY`). No key yet → 503
 `AI_NOT_CONFIGURED` → J2 state; quota (3 photos/day free) is server-side and
 only consumed on success. Images are resized to 1024px in-app, sent base64,
 never stored. Deviations: mic is visual only (speech-to-text later); item
@@ -84,7 +84,7 @@ labels overlaid on the D4 photo are not drawn (items listed below instead).
 Ranking/allergen rules in `packages/domain/src/menu.ts` (tested): allergen-
 likely dishes are never top picks, carry a warning, and nothing is ever
 labelled "safe". Edge Function `scan-menu` enforces 1 free scan/week
-server-side, consumed only on success; no `AI_API_KEY` → J2 state.
+server-side, consumed only on success; no `GROQ_API_KEY` → J2 state.
 
 ## M6 — Vision (F1–F5)
 

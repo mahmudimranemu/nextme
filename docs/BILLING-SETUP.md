@@ -27,7 +27,7 @@ without prices and says Premium is not switched on yet.
 1. Deploy the function: `supabase functions deploy revenuecat-webhook`
    (also `analyze-text`, `analyze-photo`, `scan-menu` when the AI key is set).
 2. Set secrets: `supabase secrets set REVENUECAT_WEBHOOK_SECRET=<same secret>`
-   and later `AI_API_KEY=<Gemini key>`.
+   and later `GROQ_API_KEY=<Gemini key>`.
 
 ## 4. Test
 - Purchases need a **development or production build** (EAS), not Expo Go.

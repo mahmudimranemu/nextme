@@ -1,11 +1,17 @@
 // Shared Edge Function helpers (M4/M5): auth, quota, AI provider call.
+// Provider: Groq free tier (Imran, 15 Dec 2026), OpenAI-compatible API.
 // Secrets (set with `supabase secrets set`, NEVER in the app):
-//   AI_API_KEY        — Gemini API key (required for live AI)
-//   AI_MODEL          — optional, defaults to a Gemini Flash-class model
+//   GROQ_API_KEY      — Groq API key (required for live AI)
+//   AI_API_KEY        — accepted as a fallback alias for the same key
+//   AI_MODEL          — optional override for both text and vision
+//   AI_MODEL_TEXT     — optional, default openai/gpt-oss-20b (fast, free)
+//   AI_MODEL_VISION   — optional, default qwen/qwen3.8-27b (the only free
+//                       Groq vision model; preview)
 //   SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY — provided
 //   by the Supabase runtime automatically.
-// Without AI_API_KEY every AI function returns 503 AI_NOT_CONFIGURED and
-// the app shows the J2 failure state; quota is never consumed on failure.
+// Without a key every AI function returns 503 AI_NOT_CONFIGURED and the
+// app shows the J2 failure state; quota is never consumed on failure,
+// including Groq 429 rate limits (free tier ~30 RPM / 1,000 RPD per model).
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -121,47 +127,61 @@ export class AiError extends Error {
 }
 
 /**
- * Call the AI provider (Gemini generateContent) asking for strict JSON.
- * Throws AiError('AI_NOT_CONFIGURED', 503) when no key is set, and
- * AiError('AI_UNREADABLE', 422) on provider/parse failure.
+ * Call the AI provider (Groq chat completions, OpenAI-compatible) asking
+ * for strict JSON. Text logging uses a fast text model; photo/menu use
+ * the vision model. Throws AiError('AI_NOT_CONFIGURED', 503) when no key
+ * is set, AiError('RATE_LIMITED', 429) on Groq rate limits, and
+ * AiError('AI_UNREADABLE', 422) on provider/parse failure. Callers only
+ * consume quota after a successful, parseable result.
  */
 export async function callAiJson(input: {
   prompt: string;
   imageBase64?: string;
   imageMimeType?: string;
 }): Promise<unknown> {
-  const apiKey = Deno.env.get('AI_API_KEY');
+  const apiKey = Deno.env.get('GROQ_API_KEY') ?? Deno.env.get('AI_API_KEY');
   if (!apiKey) throw new AiError('AI_NOT_CONFIGURED', 503);
-  const model = Deno.env.get('AI_MODEL') ?? 'gemini-2.5-flash';
-  const parts: Record<string, unknown>[] = [{ text: input.prompt }];
+  const isVision = Boolean(input.imageBase64);
+  const model = isVision
+    ? (Deno.env.get('AI_MODEL_VISION') ?? Deno.env.get('AI_MODEL') ?? 'qwen/qwen3.8-27b')
+    : (Deno.env.get('AI_MODEL_TEXT') ?? Deno.env.get('AI_MODEL') ?? 'openai/gpt-oss-20b');
+  const content: Record<string, unknown>[] = [{ type: 'text', text: input.prompt }];
   if (input.imageBase64) {
-    parts.push({
-      inline_data: {
-        mime_type: input.imageMimeType ?? 'image/jpeg',
-        data: input.imageBase64,
+    content.push({
+      type: 'image_url',
+      image_url: {
+        url: `data:${input.imageMimeType ?? 'image/jpeg'};base64,${input.imageBase64}`,
       },
     });
   }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { response_mime_type: 'application/json', temperature: 0.2 },
-        }),
-        signal: controller.signal,
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
       },
-    );
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content }],
+        response_format: { type: 'json_object' },
+        temperature: 0.2,
+        max_tokens: 2048,
+      }),
+      signal: controller.signal,
+    });
+    if (res.status === 429) throw new AiError('RATE_LIMITED', 429);
     if (!res.ok) throw new AiError('AI_UNREADABLE', 422);
     const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof text !== 'string') throw new AiError('AI_UNREADABLE', 422);
-    return JSON.parse(text);
+    const text = data?.choices?.[0]?.message?.content;
+    if (typeof text !== 'string' || !text.trim()) {
+      throw new AiError('AI_UNREADABLE', 422);
+    }
+    // JSON mode should return bare JSON; tolerate a fenced block anyway.
+    const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    return JSON.parse(cleaned);
   } catch (e) {
     if (e instanceof AiError) throw e;
     throw new AiError('AI_UNREADABLE', 422);

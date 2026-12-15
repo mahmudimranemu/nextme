@@ -16,6 +16,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../../data/supabaseClient';
+import { useOnboardingStore } from '../onboarding/store';
+import { useTodayStore } from '../today/store';
 import { Icon, t } from '../onboarding/stitch';
 import { c, card } from '../today/components';
 
@@ -26,13 +28,21 @@ export function PrivacyData(props: {
   visible: boolean;
   onClose: () => void;
   onAccountDeleted: () => void;
+  /** Guest: everything is local — consents/export/delete stay on-device. */
+  guestMode?: boolean;
 }) {
   const [consents, setConsents] = useState<Consents>(normalizeConsents(null));
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!props.visible || !supabase) return;
+    if (!props.visible) return;
+    if (props.guestMode) {
+      const profile = useTodayStore.getState().profile;
+      if (profile) setConsents(normalizeConsents(profile.consents));
+      return;
+    }
+    if (!supabase) return;
     void supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user || !supabase) return;
       const { data: row } = await supabase
@@ -42,10 +52,20 @@ export function PrivacyData(props: {
         .maybeSingle();
       if (row) setConsents(normalizeConsents(row.consents));
     });
-  }, [props.visible]);
+  }, [props.visible, props.guestMode]);
 
   const saveConsents = async (next: Consents) => {
     setConsents(next);
+    if (props.guestMode) {
+      const today = useTodayStore.getState();
+      if (today.profile) {
+        today.setProfile({
+          ...today.profile,
+          consents: next as unknown as Record<string, unknown>,
+        });
+      }
+      return;
+    }
     if (!supabase) return;
     const { data } = await supabase.auth.getUser();
     if (!data.user) return;
@@ -53,6 +73,34 @@ export function PrivacyData(props: {
   };
 
   const exportData = async () => {
+    if (props.guestMode) {
+      // Local export: the guest's on-device data, no server involved.
+      setBusy('export');
+      setMessage(null);
+      try {
+        const today = useTodayStore.getState();
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          guestMode: true,
+          profile: today.profile,
+          days: today.days,
+          weighIns: today.weighIns,
+          favourites: today.favourites,
+        };
+        const uri = `${FileSystem.cacheDirectory}nextme-my-data.json`;
+        await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2));
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, { mimeType: 'application/json' });
+        } else {
+          setMessage('Your data export is ready but sharing is unavailable on this device.');
+        }
+      } catch {
+        setMessage('Export could not be prepared on this device. Please try again.');
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
     if (!supabase) return;
     setBusy('export');
     setMessage(null);
@@ -74,6 +122,26 @@ export function PrivacyData(props: {
   };
 
   const deleteAccount = () => {
+    if (props.guestMode) {
+      Alert.alert(
+        'Delete all data on this phone?',
+        "This can't be undone. Your guest plan, logs, weigh-ins and streak will be permanently deleted from this phone.",
+        [
+          { text: 'Keep my data', style: 'cancel' },
+          {
+            text: 'Delete everything',
+            style: 'destructive',
+            onPress: () => {
+              useTodayStore.getState().clearAll();
+              useOnboardingStore.getState().clearCompleted();
+              useOnboardingStore.getState().resetDraft();
+              props.onAccountDeleted();
+            },
+          },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       'Delete my account and all data?',
       "This can't be undone. Your plan, logs, weigh-ins and streak will be permanently deleted.",
@@ -189,13 +257,19 @@ export function PrivacyData(props: {
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Delete my account and all data"
+            accessibilityLabel={
+              props.guestMode ? 'Delete all data on this phone' : 'Delete my account and all data'
+            }
             disabled={busy != null}
             onPress={deleteAccount}
             style={[card, styles.actionRow, { borderColor: 'rgba(242,169,59,0.6)' }]}
           >
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[t.body, { color: '#8A5A00' }]}>Delete my account and all data</Text>
+              <Text style={[t.body, { color: '#8A5A00' }]}>
+                {props.guestMode
+                  ? 'Delete all data on this phone'
+                  : 'Delete my account and all data'}
+              </Text>
               <Text style={t.caption}>This can't be undone.</Text>
             </View>
             {busy === 'delete' ? <ActivityIndicator color={c.evergreen} /> : null}

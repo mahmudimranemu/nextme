@@ -20,7 +20,7 @@ import { PrivacyData } from './PrivacyData';
 export default function ProfileScreen() {
   const router = useRouter();
   const { session } = useSession();
-  const { clearCompleted, resetDraft } = useOnboardingStore();
+  const { clearCompleted, resetDraft, beginGuestSignup } = useOnboardingStore();
   const view = useToday();
   const clearToday = useTodayStore((s) => s.clearAll);
   const [remindersOpen, setRemindersOpen] = useState(false);
@@ -60,7 +60,9 @@ export default function ProfileScreen() {
   };
 
   const profile = view.profile;
-  const name = profile?.displayName ?? session?.user.email ?? 'Your profile';
+  const guestMode = view.guestMode;
+  const name =
+    profile?.displayName ?? session?.user.email ?? (guestMode ? 'Guest' : 'Your profile');
   const memberSince = session?.user.created_at
     ? new Date(session.user.created_at).toLocaleDateString('en-GB', {
         month: 'short',
@@ -106,6 +108,29 @@ export default function ProfileScreen() {
             </View>
           ) : null}
         </View>
+
+        {guestMode ? (
+          <View style={[card, { gap: 10, backgroundColor: c.evergreenTint }]}>
+            <Text style={t.title}>Guest mode — your data is only on this phone</Text>
+            <Text style={t.body}>
+              Your plan and logs are not backed up. Create a free account and we will move
+              everything over — nothing is lost.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create account to back up your plan"
+              onPress={() => {
+                beginGuestSignup();
+                router.replace('/(onboarding)');
+              }}
+              style={styles.guestCta}
+            >
+              <Text style={[t.labelLg, { color: '#FFFFFF' }]}>
+                Create account to back up your plan
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {profile
           ? row(
@@ -199,6 +224,12 @@ export default function ProfileScreen() {
         }}
       />
       <Paywall
+        guestMode={guestMode}
+        onRequireAccount={() => {
+          setPaywallOpen(false);
+          beginGuestSignup();
+          router.replace('/(onboarding)');
+        }}
         visible={paywallOpen}
         onClose={() => setPaywallOpen(false)}
         onPurchased={() => {
@@ -207,6 +238,7 @@ export default function ProfileScreen() {
         }}
       />
       <PrivacyData
+        guestMode={guestMode}
         visible={privacyOpen}
         onClose={() => setPrivacyOpen(false)}
         onAccountDeleted={() => {
@@ -246,6 +278,14 @@ const styles = StyleSheet.create({
     backgroundColor: c.evergreenTint,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  guestCta: {
+    minHeight: 52,
+    borderRadius: 14,
+    backgroundColor: c.evergreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
   },
   logoutButton: {
     width: '100%',

@@ -46,6 +46,7 @@ import {
   WaterDetail,
   WeighInSheet,
 } from '../../src/features/today/components';
+import { useOnboardingStore } from '../../src/features/onboarding/store';
 import { newId, useTodayStore } from '../../src/features/today/store';
 import { useToday } from '../../src/features/today/useToday';
 
@@ -82,6 +83,8 @@ export default function TodayScreen() {
   const [entry, setEntry] = useState<FoodLogEntry | null>(null);
   const [toast, setToast] = useState<{ message: string; undo: () => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [guestAiPrompt, setGuestAiPrompt] = useState(false);
+  const beginGuestSignup = useOnboardingStore((s) => s.beginGuestSignup);
 
   const { profile, totals, dayState } = view;
   const firstName = profile?.displayName?.split(' ')[0] ?? 'there';
@@ -109,6 +112,10 @@ export default function TodayScreen() {
   const runText = async (text: string, slot: MealSlot) => {
     setLogOpen(false);
     setAiFailure(null);
+    if (view.guestMode) {
+      setGuestAiPrompt(true);
+      return;
+    }
     if (!view.online) {
       setNotice('Text logging needs internet. Your other logs still work offline.');
       return;
@@ -126,6 +133,8 @@ export default function TodayScreen() {
       const code = e instanceof AiClientError ? e.code : 'AI_UNREADABLE';
       if (code === 'NEEDS_INTERNET') {
         setNotice('Text logging needs internet. Your other logs still work offline.');
+      } else if (code === 'RATE_LIMITED') {
+        setNotice('AI is busy right now (free limit reached) — try again in a minute. Nothing was logged or used up.');
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot });
       }
@@ -137,6 +146,10 @@ export default function TodayScreen() {
   const openPhoto = (slot: MealSlot) => {
     setLogSlot(slot);
     setLogOpen(false);
+    if (view.guestMode) {
+      setGuestAiPrompt(true);
+      return;
+    }
     if (!photoQ.allowed) {
       setLimitKind('photo');
       return;
@@ -178,6 +191,8 @@ export default function TodayScreen() {
       if (code === 'QUOTA_EXCEEDED') setLimitKind('photo');
       else if (code === 'NEEDS_INTERNET') {
         setNotice('Photo logging needs internet. Text and one-tap logs still work.');
+      } else if (code === 'RATE_LIMITED') {
+        setNotice('AI is busy right now (free limit reached) — try again in a minute. This did not use one of your free photo logs.');
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot: logSlot });
       }
@@ -189,6 +204,10 @@ export default function TodayScreen() {
   const openMenu = (slot: MealSlot) => {
     setLogSlot(slot);
     setLogOpen(false);
+    if (view.guestMode) {
+      setGuestAiPrompt(true);
+      return;
+    }
     if (!menuQ.allowed) {
       setLimitKind('menu');
       return;
@@ -234,6 +253,8 @@ export default function TodayScreen() {
       if (code === 'QUOTA_EXCEEDED') setLimitKind('menu');
       else if (code === 'NEEDS_INTERNET') {
         setNotice('Menu scan needs internet. Text and one-tap logs still work.');
+      } else if (code === 'RATE_LIMITED') {
+        setNotice('AI is busy right now (free limit reached) — try again in a minute. This did not use your free menu scan.');
       } else {
         setAiFailure({ notConfigured: code === 'AI_NOT_CONFIGURED', slot: logSlot });
       }
@@ -305,6 +326,43 @@ export default function TodayScreen() {
         {view.pendingCount > 0 && view.online ? (
           <Text style={t.caption}>Syncing {view.pendingCount} change(s)…</Text>
         ) : null}
+        {guestAiPrompt ? (
+          <View style={[card, { gap: 10, backgroundColor: c.evergreenTint }]}>
+            <Text style={t.title}>Create a free account to use AI logging</Text>
+            <Text style={t.body}>
+              AI text, photo and menu logging run on your account quota, so they need a
+              free account. Your guest plan and logs move over — nothing is lost. One-tap
+              meals, water and weigh-ins keep working without one.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create free account"
+              onPress={() => {
+                setGuestAiPrompt(false);
+                beginGuestSignup();
+                router.replace('/(onboarding)');
+              }}
+              style={{
+                minHeight: 52,
+                borderRadius: 14,
+                backgroundColor: c.evergreen,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={[t.labelLg, { color: '#FFFFFF' }]}>Create free account</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Not now"
+              onPress={() => setGuestAiPrompt(false)}
+              style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={[t.labelLg, { color: c.evergreen }]}>Not now</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {notice ? (
           <Pressable
             accessibilityRole="button"

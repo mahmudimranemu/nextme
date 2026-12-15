@@ -1,3 +1,4 @@
+import { GUEST_USER_ID, resolveEntryGate } from '@nextme/domain';
 import { colors, typography } from '@nextme/ui';
 import { Redirect } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -7,11 +8,13 @@ import { isSupabaseConfigured } from '../src/data/supabaseClient';
 import { useSession } from '../src/features/auth/useSession';
 import { useOnboardingStore } from '../src/features/onboarding/store';
 
-// App entry gate (M2): signed-in users with a saved plan go to Today;
-// everyone else goes to onboarding (which resumes any saved draft).
+// App entry gate (M2 + guest mode): signed-in users with a saved plan and
+// guests with a saved local plan go to Today; everyone else goes to
+// onboarding (which resumes any saved draft).
 export default function IndexScreen() {
   const { loading, session } = useSession();
   const completedForUserId = useOnboardingStore((s) => s.completedForUserId);
+  const guestMode = useOnboardingStore((s) => s.guestMode);
   const [profileState, setProfileState] = useState<'unknown' | 'complete' | 'incomplete'>(
     'unknown',
   );
@@ -41,7 +44,14 @@ export default function IndexScreen() {
     };
   }, [session, completedForUserId]);
 
-  if (loading || (session && profileState === 'unknown')) {
+  const gate = resolveEntryGate({
+    sessionLoading: loading,
+    hasSession: Boolean(session),
+    accountPlanComplete: profileState === 'unknown' ? 'unknown' : profileState === 'complete',
+    guestMode,
+    guestPlanComplete: completedForUserId === GUEST_USER_ID,
+  });
+  if (gate === 'loading') {
     return (
       <View
         style={{
@@ -69,7 +79,7 @@ export default function IndexScreen() {
     );
   }
 
-  if (session && profileState === 'complete') {
+  if (gate === 'today') {
     return <Redirect href="/(tabs)/today" />;
   }
   return <Redirect href="/(onboarding)" />;

@@ -5,7 +5,7 @@ nothing here blocks local testing.
 
 | # | Item | Needed from Imran | Blocks | Status |
 |---|---|---|---|---|
-| 1 | AI provider key (Gemini/OpenAI) for text/photo/menu analysis | Create key, add as Supabase Edge Function secret `AI_API_KEY` (never in app/chat) | M4/M5 live AI | Not yet — functions return J2 "not configured" state |
+| 1 | AI provider key — Groq free tier chosen 2026-12-15 (text openai/gpt-oss-20b, vision qwen/qwen3.8-27b) | Create free key at console.groq.com, add as Supabase Edge Function secret `GROQ_API_KEY` (never in app/chat) — docs/AI-SETUP.md | M4/M5 live AI | Not yet — functions return J2 "not configured" state |
 | 2 | RevenueCat account + Play Console app + subscription products | Create accounts, products `nextme_premium_monthly/yearly`, put RevenueCat public SDK key in `.env` | M7 live billing | Not yet — stub/preview mode |
 | 3 | Google Play developer account (personal vs organisation) | Decide + register; affects closed-testing requirement | Release | Open |
 | 4 | Android package name | Confirm `com.nextme.app` placeholder before first Play upload (cannot change after) | Release | Placeholder in app.config.ts |

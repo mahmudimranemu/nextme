@@ -31,7 +31,7 @@ visualisation, not a prediction), suggest meals, send reminders you asked
 for, enforce free-tier AI limits, and run your subscription.
 
 ## Processors
-Supabase (database/auth, EU region), [AI provider — e.g. Google Gemini]
+Supabase (database/auth, EU region), [AI provider — Groq (free tier during testing; confirm data terms / paid tier before launch)]
 (food/menu photo and text analysis), RevenueCat + Google Play (billing),
 [crash reporting if enabled]. We do not sell personal data and do not use
 health data for advertising.
