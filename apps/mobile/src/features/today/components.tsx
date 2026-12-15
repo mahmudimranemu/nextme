@@ -1,4 +1,4 @@
-import { palette } from '../../lib/theme';
+import { palette, useBottomInset } from '../../lib/theme';
 import {
   formatTime12,
   kgToLb,
@@ -398,6 +398,7 @@ function SheetShell(props: {
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const bottomInset = useBottomInset();
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
       <View style={styles.sheetBackdrop}>
@@ -414,7 +415,7 @@ function SheetShell(props: {
             <Icon name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: 24 + bottomInset }]}>
           <View style={styles.sheetHandle} />
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={{ gap: 16, paddingBottom: 8 }}>{props.children}</View>

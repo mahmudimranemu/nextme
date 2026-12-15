@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Text, View } from 'react-native';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { configureNotificationHandler } from '../src/lib/reminders';
 
 configureNotificationHandler();
@@ -22,19 +23,21 @@ export default function RootLayout() {
   });
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>NextMe…</Text>
-      </View>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text>NextMe…</Text>
+        </View>
+      </SafeAreaProvider>
     );
   }
   return (
-    <>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="gallery" options={{ headerShown: true, title: 'Component gallery' }} />
       </Stack>
-    </>
+    </SafeAreaProvider>
   );
 }

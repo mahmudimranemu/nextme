@@ -14,7 +14,7 @@ import { EmptyState } from '@nextme/ui';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, t } from '../../src/features/onboarding/stitch';
 import { AiClientError, analyzePhoto, analyzeText, scanMenu } from '../../src/features/logging/aiClient';
 import { MenuResults } from '../../src/features/logging/MenuResults';
@@ -55,6 +55,7 @@ import { useToday } from '../../src/features/today/useToday';
 // weigh-in, offline-first with queued sync.
 
 export default function TodayScreen() {
+  const insets = useSafeAreaInsets();
   const view = useToday();
   const router = useRouter();
   const favourites = useTodayStore((s) => s.favourites);
@@ -310,7 +311,7 @@ export default function TodayScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.mist }} edges={['top']}>
       {!view.online ? <OfflineBanner /> : null}
       <ScrollView
-        contentContainerStyle={{ padding: 20, paddingBottom: 110, gap: 16 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: 110 + insets.bottom, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
@@ -525,7 +526,7 @@ export default function TodayScreen() {
         accessibilityRole="button"
         accessibilityLabel="Log meal or water"
         onPress={() => setLogOpen(true)}
-        style={styles.fab}
+        style={[styles.fab, { bottom: 96 + insets.bottom }]}
       >
         <Icon name="plus" size={28} color={c.ink} />
       </Pressable>

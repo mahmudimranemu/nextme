@@ -2,6 +2,7 @@ import { palette } from '../../src/lib/theme';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { View, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../src/features/onboarding/stitch';
 
 const c = palette;
@@ -39,6 +40,7 @@ function VisionIcon() {
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
@@ -48,9 +50,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.surface,
           borderTopColor: c.line,
-          height: 68,
+          // Design height 68 + system nav inset (3-button/gesture bar),
+          // so labels never sit under Samsung/Android navigation buttons.
+          height: 68 + insets.bottom,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: 8 + insets.bottom,
         },
         tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 12 },
       }}

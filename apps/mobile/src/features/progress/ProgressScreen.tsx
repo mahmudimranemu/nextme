@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import ViewShot, { captureRef, type ViewShotRef } from 'react-native-view-shot';
 import { Icon, t } from '../onboarding/stitch';
+import { useBottomInset } from '../../lib/theme';
 import { c, card, limeSoft } from '../today/components';
 import { useTodayStore } from '../today/store';
 import { useToday } from '../today/useToday';
@@ -30,6 +31,7 @@ import { useToday } from '../today/useToday';
 // what is shown — weight hidden by default).
 
 export default function ProgressScreen() {
+  const bottomInset = useBottomInset();
   const view = useToday();
   const router = useRouter();
   const weighInsRecord = useTodayStore((s) => s.weighIns);
@@ -261,7 +263,7 @@ export default function ProgressScreen() {
         onRequestClose={() => setCelebrationDismissed(true)}
       >
         <View style={styles.backdrop}>
-          <View style={[styles.sheet, { alignItems: 'center', gap: 12 }]}>
+          <View style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}>
             <View style={styles.handle} />
             {celebration?.kind === 'milestone' ? (
               <>

@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, t } from '../onboarding/stitch';
+import { useBottomInset } from '../../lib/theme';
 import { c, card, limeSoft } from '../today/components';
 import { SEED_MEALS } from '../today/mealCatalogue';
 import { newId, useTodayStore } from '../today/store';
@@ -46,6 +47,7 @@ export function LogSheet(props: {
   onQuickAdd: (entry: FoodLogEntry) => void;
   onWater: () => void;
 }) {
+  const bottomInset = useBottomInset();
   const [slot, setSlot] = useState<MealSlot>(props.view.next?.slot ?? 'lunch');
   const [text, setText] = useState('');
   const favourites = useTodayStore((s) => s.favourites);
@@ -105,7 +107,7 @@ export function LogSheet(props: {
             <Icon name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: 24 + bottomInset }]}>
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={{ gap: 16, paddingBottom: 8 }}>
@@ -278,6 +280,7 @@ export function AiResultSheet(props: {
   onRetake?: () => void;
   onEditText?: () => void;
 }) {
+  const bottomInset = useBottomInset();
   const [items, setItems] = useState<FoodLogItem[]>(props.items);
   React.useEffect(() => {
     if (props.visible) setItems(props.items);
@@ -307,7 +310,7 @@ export function AiResultSheet(props: {
             <Icon name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: 24 + bottomInset }]}>
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={{ gap: 12, paddingBottom: 8 }}>
@@ -532,6 +535,7 @@ export function LimitSheet(props: {
   onUpgrade: () => void;
   onTextInstead?: () => void;
 }) {
+  const bottomInset = useBottomInset();
   const isPhoto = props.kind === 'photo';
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
@@ -551,7 +555,7 @@ export function LimitSheet(props: {
             <Icon name="close" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
-        <View style={[styles.sheet, { alignItems: 'center', gap: 12 }]}>
+        <View style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}>
           <View style={styles.handle} />
           <View style={styles.limitIcon}>
             <Icon
@@ -613,11 +617,12 @@ export function AiFailureSheet(props: {
   onText: (text: string) => void;
   onRetake?: () => void;
 }) {
+  const bottomInset = useBottomInset();
   const [text, setText] = useState('');
   return (
     <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { alignItems: 'center', gap: 12 }]}>
+        <View style={[styles.sheet, { alignItems: 'center', gap: 12, paddingBottom: 24 + bottomInset }]}>
           <View style={styles.handle} />
           <View style={styles.limitIcon}>
             <Icon name="magnify" size={36} color={c.evergreen} />
