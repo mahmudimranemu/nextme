@@ -169,6 +169,17 @@ export async function callAiJson(input: {
         response_format: { type: 'json_object' },
         temperature: 0.2,
         max_tokens: 2048,
+        // Both default models can spend output tokens on reasoning, which
+        // counts against max_tokens and the free tier's token caps and can
+        // leave empty content. Nutrition JSON needs little reasoning:
+        // gpt-oss -> low effort, reasoning kept out of the response;
+        // Qwen3.8 -> reasoning off. Other (env-override) models get neither
+        // parameter, since they may reject unknown fields.
+        ...(model.includes('gpt-oss')
+          ? { reasoning_effort: 'low', include_reasoning: false }
+          : model.includes('qwen')
+            ? { reasoning_effort: 'none' }
+            : {}),
       }),
       signal: controller.signal,
     });
