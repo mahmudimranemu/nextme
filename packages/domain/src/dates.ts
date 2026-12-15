@@ -26,6 +26,21 @@ export function weeksBetween(from: string, to: string): number {
   return diffDays(from, to) / 7;
 }
 
+/**
+ * Whole days from today until a target date (yyyy-MM-dd), never negative.
+ * Build your future day by day — motivational copy counts days, not dates.
+ */
+export function daysUntil(today: string, targetDate: string): number {
+  return Math.max(0, Math.ceil(diffDays(today, targetDate)));
+}
+
+/** Days-based goal headline, e.g. "…you'll reach your goal within 126 days." */
+export function goalWithinHeadline(days: number): string {
+  if (days <= 0) return "At a healthy pace, you'll reach your goal today.";
+  if (days === 1) return "At a healthy pace, you'll reach your goal within 1 day.";
+  return `At a healthy pace, you'll reach your goal within ${days} days.`;
+}
+
 /** Local yyyy-MM-dd for an instant in an IANA time zone (e.g. "Europe/London"). */
 export function localDateString(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

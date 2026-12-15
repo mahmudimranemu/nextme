@@ -3,7 +3,9 @@ import {
   HAIR_STYLES,
   avatarBaseForSex,
   computeOnboardingPlan,
+  daysUntil,
   defaultDraft,
+  goalWithinHeadline,
   hijabAvailable,
   normalizeAvatarForSex,
   normalizeDraftAvatar,
@@ -193,5 +195,26 @@ describe('B13 avatar base derives from B2 sex (no toggle)', () => {
   it('six distinct named hair styles', () => {
     expect(HAIR_STYLES).toHaveLength(6);
     expect(new Set(HAIR_STYLES).size).toBe(6);
+  });
+});
+
+describe('days-based goal copy (build your future day by day)', () => {
+  it('counts whole days from today to goal date, never negative', () => {
+    expect(daysUntil('2026-12-15', '2027-04-20')).toBe(126);
+    expect(daysUntil('2026-12-15', '2026-12-16')).toBe(1);
+    expect(daysUntil('2026-12-15', '2026-12-15')).toBe(0);
+    expect(daysUntil('2026-12-15', '2026-12-01')).toBe(0);
+  });
+
+  it('headline wording for many / one / zero days', () => {
+    expect(goalWithinHeadline(126)).toBe(
+      "At a healthy pace, you'll reach your goal within 126 days.",
+    );
+    expect(goalWithinHeadline(1)).toBe(
+      "At a healthy pace, you'll reach your goal within 1 day.",
+    );
+    expect(goalWithinHeadline(0)).toBe(
+      "At a healthy pace, you'll reach your goal today.",
+    );
   });
 });

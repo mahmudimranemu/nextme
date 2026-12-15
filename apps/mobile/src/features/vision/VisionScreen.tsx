@@ -2,6 +2,7 @@ import {
   bmi,
   buildTimeline,
   canUse,
+  daysUntil,
   paceUpdate,
   project,
   twoFuturesDates,
@@ -227,7 +228,7 @@ export default function VisionScreen() {
                   ? `${Math.abs(data.update.daysShifted)} days sooner than your plan ↑`
                   : data.projection.paused
                     ? 'Your projection is paused — log a few days and it wakes up.'
-                    : `At your current pace you'll reach Month 3 shape on ${fmtDate(data.stops[2]?.date ?? null)}`}
+                    : `At your current pace you'll reach Month 3 shape within ${daysUntil(view.date, data.stops[2]?.date ?? view.date)} days — build your future day by day.`}
               </Text>
               {data.reasons.length > 0 ? (
                 <>

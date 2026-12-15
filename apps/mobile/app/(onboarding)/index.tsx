@@ -7,10 +7,12 @@ import {
   bmr,
   cmToFtIn,
   computeOnboardingPlan,
+  daysUntil,
   draftBmi,
   draftToProfileRow,
   effectiveGoalType,
   firstIncompleteStep,
+  goalWithinHeadline,
   healthyRangeKg,
   isPregnant,
   kgToLb,
@@ -1501,7 +1503,13 @@ function StepBodyPart2(props: StepProps) {
                 sc.mist,
                 sc.slate,
               )}
-              {tile('Target date', formatDateShort(plan.goalDate), 'Goal', '#EEFFBF', '#273500')}
+              {tile(
+                'Target date',
+                formatDateShort(plan.goalDate),
+                `${daysUntil(today, plan.goalDate)} days to go`,
+                '#EEFFBF',
+                '#273500',
+              )}
             </View>
             <View style={{ gap: 8 }}>
               <MacroBar
@@ -2534,10 +2542,11 @@ function FutureBodyStep(props: {
       </SectionCard>
       <View style={{ gap: 4, alignItems: 'center' }}>
         <Text style={[t.title, { textAlign: 'center' }]}>
-          At a healthy pace, you&apos;ll reach your goal around {formatDateShort(plan.goalDate)}.
+          {goalWithinHeadline(daysUntil(today, plan.goalDate))}
         </Text>
         <Text style={[t.caption, { textAlign: 'center' }]}>
-          A motivational projection based on your data. Real results vary.
+          Build your future day by day. A motivational projection based on your data. Real
+          results vary.
         </Text>
       </View>
     </>
