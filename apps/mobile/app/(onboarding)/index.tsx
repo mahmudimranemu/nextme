@@ -2243,7 +2243,7 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
                   gap: 4,
                   borderWidth: selected ? 2 : 1,
                   borderColor: selected ? sc.evergreen : sc.line,
-                  backgroundColor: selected ? 'rgba(216,243,234,0.6)' : sc.surface,
+                  backgroundColor: selected ? evergreenSoft70 : sc.surface,
                 }}
               >
                 <Icon name="human" size={20} color={selected ? sc.evergreen : sc.slate} />
@@ -2308,7 +2308,7 @@ function AvatarStep(props: { draft: OnboardingDraft; update: StepProps['update']
                     paddingVertical: 6,
                     borderWidth: selected ? 2 : 1,
                     borderColor: selected ? sc.evergreen : sc.line,
-                    backgroundColor: selected ? 'rgba(216,243,234,0.6)' : sc.surface,
+                    backgroundColor: selected ? evergreenSoft70 : sc.surface,
                   }}
                 >
                   <HairStyleIcon style={hair} color={selected ? sc.evergreen : '#5B6B66'} />

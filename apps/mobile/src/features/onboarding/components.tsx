@@ -21,6 +21,7 @@ export function OptionCard(props: {
       accessibilityLabel={props.subtitle ? `${props.title}. ${props.subtitle}` : props.title}
       disabled={props.disabled}
       onPress={props.onPress}
+      android_ripple={{ color: 'rgba(31,111,92,0.10)', foreground: false }}
       style={[
         styles.optionCard,
         props.selected && styles.optionCardSelected,
@@ -267,6 +268,7 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: c.surface,
     borderRadius: radius.card,
+    overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: c.line,
     padding: 16,

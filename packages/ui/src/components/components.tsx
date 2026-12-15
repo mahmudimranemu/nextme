@@ -47,6 +47,7 @@ export function Chip(props: { label: string; selected?: boolean; onPress?: () =>
       accessibilityRole="button"
       accessibilityState={{ selected: !!props.selected }}
       onPress={props.onPress}
+      android_ripple={{ color: 'rgba(31,111,92,0.12)', foreground: false }}
       style={[styles.chip, props.selected && styles.chipSelected]}
     >
       <Text style={[styles.chipText, props.selected && styles.chipTextSelected]}>
@@ -282,6 +283,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   chip: {
     borderRadius: radius.chip,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: c.line,
     backgroundColor: c.surface,

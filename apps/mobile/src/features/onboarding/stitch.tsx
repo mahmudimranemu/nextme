@@ -22,8 +22,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // #5B6B66, mist #F6F8F4, border #E2E8E4, card radius 20, button radius 14,
 // page margin 20, Plus Jakarta Sans headings, Inter body.
 export const c = palette;
-export const evergreenSoft70 = 'rgba(216,243,234,0.7)';
-export const evergreenSoft40 = 'rgba(216,243,234,0.4)';
+// Opaque pre-composites of Stitch evergreen-soft at 70%/40% over mist/white.
+// Translucent fills on elevated Android Pressables render a darker ring in
+// the padding area (shadow showing through), leaving a sharp inner rectangle
+// on selected cards — opaque fills render as one clean rounded card.
+export const evergreenSoft70 = '#E1F5EC';
+export const evergreenSoft40 = '#EFFAF7';
 export const onEvergreenSoft = '#00382C';
 
 const tBase = {
@@ -234,6 +238,7 @@ export function StitchOptionCard(props: {
       accessibilityLabel={props.subtitle ? `${props.title}. ${props.subtitle}` : props.title}
       disabled={props.disabled}
       onPress={props.onPress}
+      android_ripple={{ color: 'rgba(31,111,92,0.10)', foreground: false }}
       style={[
         styles.optionCard,
         selected && styles.optionCardSelected,
@@ -270,6 +275,7 @@ export function StitchChip(props: {
       accessibilityState={{ selected }}
       accessibilityLabel={props.label}
       onPress={props.onPress}
+      android_ripple={{ color: 'rgba(31,111,92,0.12)', foreground: false }}
       style={[
         styles.chip,
         { minHeight: props.minHeight ?? 44 },
@@ -436,6 +442,7 @@ export function CheckboxRow(props: {
       accessibilityState={{ checked: props.checked }}
       accessibilityLabel={props.label}
       onPress={props.onPress}
+      android_ripple={{ color: 'rgba(31,111,92,0.08)', foreground: false }}
       style={[
         styles.checkboxRow,
         !props.last && styles.checkboxRowDivider,
@@ -580,12 +587,17 @@ const styles = StyleSheet.create({
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.line,
+    overflow: 'hidden',
     ...cardShadow,
   },
   optionCardSelected: {
     backgroundColor: evergreenSoft70,
     borderWidth: 2,
     borderColor: c.evergreen,
+    // No elevation/shadow on the selected card: Android draws the shadow
+    // through/around the fill and leaves a rectangular inner edge.
+    elevation: 0,
+    shadowOpacity: 0,
   },
   disabled: { opacity: 0.45 },
   iconTile: {
@@ -600,6 +612,7 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderRadius: 999,
+    overflow: 'hidden',
     paddingHorizontal: 14,
     backgroundColor: c.mist,
     borderWidth: 1,
@@ -672,6 +685,7 @@ const styles = StyleSheet.create({
   },
   checkboxRow: {
     minHeight: 56,
+    overflow: 'hidden',
     paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',

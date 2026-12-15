@@ -1185,7 +1185,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: c.line,
-    backgroundColor: 'rgba(246,248,244,0.4)',
+    backgroundColor: c.mist,
     padding: 12,
   },
   optionThumb: {
@@ -1287,7 +1287,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(216,243,234,0.6)',
+    backgroundColor: '#E8F8F2',
     borderWidth: 1,
     borderColor: 'rgba(31,111,92,0.2)',
     borderRadius: 20,

@@ -473,7 +473,7 @@ export default function TodayScreen() {
 
         {dayState === 'complete' ? (
           <>
-            <View style={[styles.bannerCard, { backgroundColor: 'rgba(216,243,234,0.6)', borderColor: 'rgba(31,111,92,0.2)' }]}>
+            <View style={[styles.bannerCard, { backgroundColor: '#E8F8F2', borderColor: 'rgba(31,111,92,0.2)' }]}>
               <View style={[styles.bannerIcon, { backgroundColor: c.surface, borderRadius: 12 }]}>
                 <Icon name="egg-outline" size={20} color={c.evergreen} />
               </View>
