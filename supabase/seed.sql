@@ -1,0 +1,3 @@
+-- Seed placeholder (M0). Real recipe catalogue (100-150 recipes, spec §13)
+-- is added in M8 from assets-src/recipes with verified nutrition.
+-- No invented nutrition data goes in here.

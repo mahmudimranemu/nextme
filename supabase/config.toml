@@ -1,0 +1,48 @@
+# Supabase local config (placeholder for M0).
+# After creating the free project (see README), link it with:
+#   supabase link --project-ref YOUR-PROJECT-REF
+project_id = "nextme"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+# TODO(M2): enable Google sign-in; email link. Apple sign-in comes with iOS.
+enable_signup = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+# TODO(M4): create private bucket "uploads" with 24h lifecycle cleanup (spec §8.3).
+
+[functions.analyze-text]
+verify_jwt = true
+
+[functions.analyze-photo]
+verify_jwt = true
+
+[functions.scan-menu]
+verify_jwt = true
+
+[functions.revenuecat-webhook]
+verify_jwt = false
+
+[functions.weekly-pace]
+verify_jwt = false
+
+[functions.export-data]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

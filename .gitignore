@@ -1,0 +1,15 @@
+node_modules/
+.turbo/
+dist/
+.expo/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+# Firebase / native config — added later from Imran's own accounts, never commit secrets
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.jks
+credentials.json
