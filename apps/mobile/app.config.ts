@@ -10,7 +10,7 @@ const config: ExpoConfig = {
   scheme: 'nextme',
   version: '0.1.0',
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'light',
   plugins: [
       'expo-router',
       'expo-font',
