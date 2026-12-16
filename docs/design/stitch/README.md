@@ -1,6 +1,6 @@
 # Stitch design reference — onboarding A1–B18
 
-Source: Imran's full Stitch export `stitch_nextme_fitness_app_ui` (Dec 2026),
+Source: Imran's full Stitch export (Dec 2026, pre-rename),
 kept outside the repo (24 MB). Onboarding screens were restyled pixel-close to
 the exports on 15 Dec 2026. Shared tokens: Evergreen `#1F6F5C`, Coral
 `#FF7A59`, Lime `#C6F24E`, Ink `#14201C`, Slate `#5B6B66`, Mist `#F6F8F4`,

@@ -4,7 +4,7 @@
 > verify against the final build and counsel-reviewed privacy policy.
 
 ## Health apps declaration
-- [ ] Declare NextMe as a **Health & Fitness / nutrition** app.
+- [ ] Declare Shapeward as a **Health & Fitness / nutrition** app.
 - [ ] Confirm: general wellness only, no diagnosis/treatment claims.
 - [ ] Confirm: no medical-device functionality.
 - [ ] Eating-disorder safeguards present (calorie floors, healthy-range

@@ -1,4 +1,4 @@
-import { Disclaimer } from '@nextme/ui';
+import { Disclaimer } from '@shapeward/ui';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -173,12 +173,12 @@ export default function ProfileScreen() {
           : null}
         {row('Privacy and data', null, 'lock-outline', () => setPrivacyOpen(true))}
         {row('Help and feedback', null, 'help-circle-outline', () =>
-          void Linking.openURL('mailto:hello@nextme.app?subject=NextMe%20feedback'),
+          void Linking.openURL('mailto:hello@shapeward.app?subject=Shapeward%20feedback'),
         )}
 
-        <Text style={[t.caption, { textAlign: 'center' }]}>NextMe · Version 1.0.0</Text>
+        <Text style={[t.caption, { textAlign: 'center' }]}>Shapeward · Version 1.0.0</Text>
         <Text style={[t.caption, { textAlign: 'center' }]}>
-          NextMe gives general wellness guidance, not medical advice.
+          Shapeward gives general wellness guidance, not medical advice.
         </Text>
         <Disclaimer />
         {session ? (

@@ -4,7 +4,7 @@ import {
   guestMigrationMutations,
   type OnboardingDraft,
   type Plan,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { hasCompletedProfile, saveProfileRow, type SavedProfile } from '../../data/profileRepository';
 import { useTodayStore } from '../today/store';
 import { useOnboardingStore } from './store';

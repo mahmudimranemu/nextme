@@ -1,4 +1,4 @@
-import { planLabel } from '@nextme/domain';
+import { planLabel } from '@shapeward/domain';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -219,7 +219,7 @@ export function Paywall(props: {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Terms"
-              onPress={() => void Linking.openURL('https://nextme.app/terms')}
+              onPress={() => void Linking.openURL('https://shapeward.app/terms')}
               style={styles.textButton}
             >
               <Text style={[t.labelSm, { color: c.slate }]}>Terms</Text>
@@ -228,7 +228,7 @@ export function Paywall(props: {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Privacy"
-              onPress={() => void Linking.openURL('https://nextme.app/privacy')}
+              onPress={() => void Linking.openURL('https://shapeward.app/privacy')}
               style={styles.textButton}
             >
               <Text style={[t.labelSm, { color: c.slate }]}>Privacy</Text>

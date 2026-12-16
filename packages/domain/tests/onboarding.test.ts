@@ -198,7 +198,7 @@ describe('B13 avatar base derives from B2 sex (no toggle)', () => {
   });
 });
 
-describe('days-based goal copy (build your future day by day)', () => {
+describe('days-based goal copy (shape your body, day by day)', () => {
   it('counts whole days from today to goal date, never negative', () => {
     expect(daysUntil('2026-12-15', '2027-04-20')).toBe(126);
     expect(daysUntil('2026-12-15', '2026-12-16')).toBe(1);

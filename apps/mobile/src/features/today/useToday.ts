@@ -30,7 +30,7 @@ import {
   type ReminderPrefs,
   type ScheduleMeal,
   type StreakState,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { fetchSavedProfile, type SavedProfile } from '../../data/profileRepository';

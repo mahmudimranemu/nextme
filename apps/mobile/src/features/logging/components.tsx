@@ -6,7 +6,7 @@ import {
   type FoodLogItem,
   type MealSlot,
   type Portion,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -693,7 +693,7 @@ export function CameraCapture(props: {
           <View style={styles.cameraFallback}>
             <Icon name="camera-outline" size={48} color="#FFFFFF" />
             <Text style={[t.body, { color: '#FFFFFF', textAlign: 'center' }]}>
-              NextMe needs camera access to log food photos. Photos are analysed and deleted — never
+              Shapeward needs camera access to log food photos. Photos are analysed and deleted — never
               stored.
             </Text>
             <Pressable

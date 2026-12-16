@@ -7,12 +7,13 @@ without prices and says Premium is not switched on yet.
 ## 1. Google Play Console
 1. Create the app (package name decision first — see `docs/OPEN-DECISIONS.md`).
 2. Monetise → Products → Subscriptions → create:
-   - `nextme_premium_yearly` — 1 year, $59.99, 7-day free trial offer.
-   - `nextme_premium_monthly` — 1 month, $9.99, no trial.
+   - `shapeward_premium_yearly` — 1 year, $59.99, 7-day free trial offer.
+   - `shapeward_premium_monthly` — 1 month, $9.99, no trial.
 3. Add a licence tester (your own Google account) for test purchases.
 
 ## 2. RevenueCat
-1. Create a free RevenueCat account + project "NextMe".
+1. Create a free RevenueCat account + project "Shapeward" (entitlement
+   `premium`, offering `default`, products below).
 2. Add the Google Play app (needs a Play service-account JSON from Play
    Console → Setup → API access).
 3. Products: import both subscriptions. Entitlement: create `premium` and

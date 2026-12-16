@@ -10,7 +10,7 @@ import {
   WaterGlassRow,
   colors,
   typography,
-} from '@nextme/ui';
+} from '@shapeward/ui';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 

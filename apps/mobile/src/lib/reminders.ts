@@ -1,4 +1,4 @@
-import type { PlannedReminder } from '@nextme/domain';
+import type { PlannedReminder } from '@shapeward/domain';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -66,7 +66,7 @@ async function ensureChannels(): Promise<void> {
 }
 
 /**
- * Single rescheduleAll() (spec §11.2): cancel every NextMe-scheduled
+ * Single rescheduleAll() (spec §11.2): cancel every Shapeward-scheduled
  * notification and schedule the fresh domain plan. Trigger dates are
  * computed in device-local time; profile time zone drives the plan inputs.
  */
@@ -77,7 +77,10 @@ export async function rescheduleAll(plan: PlannedReminder[]): Promise<number> {
     const existing = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
       existing
-        .filter((n) => n.identifier.startsWith('nextme-'))
+        .filter(
+          (n) =>
+            n.identifier.startsWith('shapeward-') || n.identifier.startsWith('nextme-'),
+        )
         .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
     );
     let scheduled = 0;

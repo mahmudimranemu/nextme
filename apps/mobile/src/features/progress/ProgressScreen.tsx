@@ -3,7 +3,7 @@ import {
   milestones,
   progressPercent,
   streakCalendar,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import React, { useMemo, useRef, useState } from 'react';
@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import ViewShot, { captureRef, type ViewShotRef } from 'react-native-view-shot';
 import { Icon, t } from '../onboarding/stitch';
+import { ShapewardWordmark } from '../brand/ShapewardWordmark';
 import { useBottomInset } from '../../lib/theme';
 import { c, card, limeSoft } from '../today/components';
 import { useTodayStore } from '../today/store';
@@ -105,7 +106,7 @@ export default function ProgressScreen() {
       throw new Error('sharing unavailable');
     } catch {
       await Share.share({
-        message: `${data.percent}% to my goal on NextMe — ${view.streak.current}-day streak. Meet the next you.`,
+        message: `${data.percent}% to my goal on Shapeward — ${view.streak.current}-day streak. Shape your body, day by day.`,
       });
     }
   };
@@ -275,7 +276,7 @@ export default function ProgressScreen() {
                   {celebration.percent === 25
                     ? 'A quarter of the way there!'
                     : celebration.percent === 100
-                      ? 'Goal reached. Meet the next you!'
+                      ? 'Goal reached — you shaped it, day by day!'
                       : `${celebration.percent}% of the way there!`}
                 </Text>
                 <Text style={[t.bodySlate, { textAlign: 'center' }]}>
@@ -366,7 +367,7 @@ export default function ProgressScreen() {
                   <>
                     <Icon name="human-handsup" size={56} color={c.lime} />
                     <Text style={[t.headline, { color: '#FFFFFF', fontSize: 30 }]}>
-                      Meet the next me
+                      Shape your body, day by day
                     </Text>
                   </>
                 ) : (
@@ -380,8 +381,9 @@ export default function ProgressScreen() {
                 {showWeight ? (
                   <Text style={[t.body, { color: '#FFFFFF' }]}>{data.current} kg</Text>
                 ) : null}
+                <ShapewardWordmark size={20} color="#FFFFFF" />
                 <Text style={[t.caption, { color: '#FFFFFF' }]}>
-                  Day {Math.max(1, view.streak.current)} · NextMe · nextme.app
+                  Day {Math.max(1, view.streak.current)} · shapeward.app
                 </Text>
               </View>
             </ViewShot>

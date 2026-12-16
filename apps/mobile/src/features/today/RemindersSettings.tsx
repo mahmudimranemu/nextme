@@ -4,7 +4,7 @@ import {
   SLOT_LABELS,
   type MealSlot,
   type ReminderPrefs,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -145,7 +145,7 @@ export function RemindersSettings(props: {
             >
               <Text style={t.labelLg}>Notifications are off</Text>
               <Text style={t.bodySlate}>
-                Tap to allow NextMe to send meal, water and streak reminders on this
+                Tap to allow Shapeward to send meal, water and streak reminders on this
                 device.
               </Text>
             </Pressable>

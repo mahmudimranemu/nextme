@@ -1,9 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GUEST_USER_ID, type FoodLogEntry, type PendingMutation } from '@nextme/domain';
-import { queueReducer } from '@nextme/domain';
+import { GUEST_USER_ID, type FoodLogEntry, type PendingMutation } from '@shapeward/domain';
+import { queueReducer } from '@shapeward/domain';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { SavedProfile } from '../../data/profileRepository';
+import { migratingStorage } from '../../lib/storage';
 
 // Offline-first Today cache (J3): the full day works from this store;
 // mutations queue here and sync to Supabase when online. Persisted so a
@@ -120,8 +120,8 @@ export const useTodayStore = create<TodayState>()(
       clearAll: () => set({ ...empty }),
     }),
     {
-      name: 'nextme-today-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      name: 'shapeward-today-v1',
+      storage: createJSONStorage(() => migratingStorage),
     },
   ),
 );

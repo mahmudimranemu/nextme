@@ -1,4 +1,4 @@
-import type { Plan, ProfileRow, StreakState } from '@nextme/domain';
+import type { Plan, ProfileRow, StreakState } from '@shapeward/domain';
 import { requireSupabase, supabase } from './supabaseClient';
 
 // Supabase implementation of the profile repository (spec §4.3).

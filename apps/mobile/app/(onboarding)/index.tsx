@@ -32,8 +32,8 @@ import {
   type OnboardingStepId,
   type AccountStepVariant,
   type SexForCalc,
-} from '@nextme/domain';
-import { Disclaimer, MacroBar, PrimaryButton, SecondaryButton } from '@nextme/ui';
+} from '@shapeward/domain';
+import { Disclaimer, MacroBar, PrimaryButton, SecondaryButton } from '@shapeward/ui';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
@@ -84,7 +84,7 @@ const PAYWALL_STUB = {
 } as const;
 
 const TITLES: Record<OnboardingStepId, { title: string; subtitle?: string }> = {
-  A1: { title: 'NextMe' },
+  A1: { title: 'Shapeward' },
   A2: { title: "See who you're becoming." },
   B1: { title: "What's your goal?" },
   B2: { title: 'A little about you', subtitle: 'We use this to calculate your calorie needs.' },
@@ -96,7 +96,7 @@ const TITLES: Record<OnboardingStepId, { title: string; subtitle?: string }> = {
   B8: { title: 'Set your target' },
   B10: { title: 'Choose your eating style' },
   B11: { title: 'Plan around your day' },
-  B12: { title: 'Before we build your future you' },
+  B12: { title: 'Before we shape your future body' },
   B13: { title: 'Create your future you' },
   B14: { title: 'Meet your future you' },
   B15: { title: 'Unlock your full journey' },
@@ -285,7 +285,7 @@ export default function OnboardingScreen() {
       }
       subtitle={
         guestChoiceB17
-          ? 'Build your future day by day — with or without an account.'
+          ? 'Shape your body, day by day — with or without an account.'
           : TITLES[stepId].subtitle
       }
       titleRight={stepId === 'B3' ? <UnitToggle draft={draft} update={update} /> : undefined}
@@ -669,7 +669,7 @@ function StepBodyPart2(props: StepProps) {
           {isPregnant(draft) && draft.goalType === 'lose' ? (
             <InfoCard
               title="We will keep you steady"
-              message="During pregnancy or breastfeeding, NextMe builds a maintain plan instead of a weight-loss plan. Please also talk to your doctor or midwife about what is right for you."
+              message="During pregnancy or breastfeeding, Shapeward builds a maintain plan instead of a weight-loss plan. Please also talk to your doctor or midwife about what is right for you."
             />
           ) : null}
           {loseBlockedUnderweight(draft) ? (
@@ -1329,7 +1329,7 @@ function StepBodyPart2(props: StepProps) {
           />
           <StitchToggleRow
             label="Anonymous analytics"
-            subtitle="Helps us improve NextMe. Never includes your weight or health notes."
+            subtitle="Helps us improve Shapeward. Never includes your weight or health notes."
             value={draft.analyticsConsent}
             onValueChange={(analyticsConsent) => update({ analyticsConsent })}
           />
@@ -1614,7 +1614,7 @@ function StepBodyPart2(props: StepProps) {
             ))}
           </SectionCard>
           {planResult.notes.includes('kcal_floor_applied') ? (
-            <InfoCard message="We raised your daily budget to a safe minimum. Eating below that is not something NextMe will plan for you." />
+            <InfoCard message="We raised your daily budget to a safe minimum. Eating below that is not something Shapeward will plan for you." />
           ) : null}
           {planResult.notes.includes('pregnancy_maintain_doctor_note') ? (
             <InfoCard message="This is a maintain plan for pregnancy/breastfeeding. Please check it with your doctor or midwife." />
@@ -1637,21 +1637,21 @@ function StepBodyPart2(props: StepProps) {
           icon: 'silverware-fork-knife',
           tileBg: sc.evergreen,
           iconColor: '#FFFFFF',
-          title: `NextMe · ${formatTime12h(draft.schedule.meals.find((m) => m.slot === 'lunch')?.time ?? '13:00')}`,
+          title: `Shapeward · ${formatTime12h(draft.schedule.meals.find((m) => m.slot === 'lunch')?.time ?? '13:00')}`,
           message: `Lunch at ${formatTime12h(draft.schedule.meals.find((m) => m.slot === 'lunch')?.time ?? '13:00')} — your suggested meal is ready to log`,
         },
         {
           icon: 'water-outline',
           tileBg: '#E3F3FF',
           iconColor: '#00354A',
-          title: 'NextMe · Hydration',
+          title: 'Shapeward · Hydration',
           message: '2 more glasses before 6 PM to stay on track',
         },
         {
           icon: 'scale-bathroom',
           tileBg: '#EEFFBF',
           iconColor: '#273500',
-          title: 'NextMe · Weigh-in',
+          title: 'Shapeward · Weigh-in',
           message: 'Weigh-in morning: see your future body update',
         },
       ];
@@ -1812,7 +1812,7 @@ function AboutYouStep(props: { draft: OnboardingDraft; update: StepProps['update
           minusLabel="Decrease age"
           plusLabel="Increase age"
         />
-        <Text style={t.caption}>NextMe plans are for adults (18+).</Text>
+        <Text style={t.caption}>Shapeward plans are for adults (18+).</Text>
       </SectionCard>
       <SectionCard>
         <View
@@ -2114,11 +2114,11 @@ function HealthNotesStep(props: { draft: OnboardingDraft; update: StepProps['upd
         />
       </View>
       <InfoCard
-        message="NextMe gives general lifestyle guidance, not medical advice. If you have a medical condition, please check with your doctor before changing your diet."
-        caption="If pregnant or breastfeeding is selected, NextMe will not set a weight-loss target."
+        message="Shapeward gives general lifestyle guidance, not medical advice. If you have a medical condition, please check with your doctor before changing your diet."
+        caption="If pregnant or breastfeeding is selected, Shapeward will not set a weight-loss target."
       />
       <StitchToggleRow
-        label="I consent to NextMe using my health answers to build my plan"
+        label="I consent to Shapeward using my health answers to build my plan"
         subtitle="Stored privately on your account. Delete any time. Required to continue."
         value={draft.healthConsent}
         onValueChange={(healthConsent) => update({ healthConsent })}
@@ -2574,7 +2574,7 @@ function FutureBodyStep(props: {
           {goalWithinHeadline(daysUntil(today, plan.goalDate))}
         </Text>
         <Text style={[t.caption, { textAlign: 'center' }]}>
-          Build your future day by day. A motivational projection based on your data. Real results
+          Shape your body, day by day. A motivational projection based on your data. Real results
           vary.
         </Text>
       </View>
@@ -2625,7 +2625,7 @@ function AccountStep(props: StepProps) {
           email: trimmedEmail,
           password,
           options: {
-            emailRedirectTo: 'nextme://auth-callback',
+            emailRedirectTo: 'shapeward://auth-callback',
             data: { display_name: draft.displayName.trim() || undefined },
           },
         });
@@ -2903,7 +2903,7 @@ function AccountStep(props: StepProps) {
         </Text>
       )}
       <Text style={[t.caption, { textAlign: 'center' }]}>
-        NextMe is for adults (18+) and gives general wellness guidance, not medical advice.
+        Shapeward is for adults (18+) and gives general wellness guidance, not medical advice.
       </Text>
     </>
   );

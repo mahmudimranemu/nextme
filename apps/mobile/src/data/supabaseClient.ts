@@ -19,7 +19,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         autoRefreshToken: true,
         persistSession: true,
         // No web URL to parse in React Native; email links return via the
-        // nextme:// deep link (handled from M3) or the user signs in after
+        // shapeward:// deep link (handled from M3) or the user signs in after
         // confirming — onboarding keeps the draft either way.
         detectSessionInUrl: false,
       },

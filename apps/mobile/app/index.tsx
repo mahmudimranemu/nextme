@@ -1,5 +1,6 @@
-import { GUEST_USER_ID, resolveEntryGate } from '@nextme/domain';
-import { colors, typography } from '@nextme/ui';
+import { GUEST_USER_ID, resolveEntryGate } from '@shapeward/domain';
+import { colors, typography } from '@shapeward/ui';
+import { ShapewardWordmark } from '../src/features/brand/ShapewardWordmark';
 import { Redirect } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -62,8 +63,8 @@ export default function IndexScreen() {
           gap: 16,
         }}
       >
-        <Text style={typography.h1}>NextMe</Text>
-        <Text style={[typography.body, { color: colors.light.slate }]}>Meet the next you</Text>
+        <ShapewardWordmark size={36} />
+        <Text style={[typography.body, { color: colors.light.slate }]}>Shape your body, day by day.</Text>
         <ActivityIndicator color={colors.light.evergreen} />
         {!isSupabaseConfigured ? (
           <Text

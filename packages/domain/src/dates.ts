@@ -28,7 +28,7 @@ export function weeksBetween(from: string, to: string): number {
 
 /**
  * Whole days from today until a target date (yyyy-MM-dd), never negative.
- * Build your future day by day — motivational copy counts days, not dates.
+ * Shape your body, day by day — motivational copy counts days, not dates.
  */
 export function daysUntil(today: string, targetDate: string): number {
   return Math.max(0, Math.ceil(diffDays(today, targetDate)));

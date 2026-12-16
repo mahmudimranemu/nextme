@@ -1,4 +1,4 @@
--- NextMe initial schema (M0 scaffold).
+-- Shapeward initial schema (M0 scaffold).
 -- Translates spec §6 (Firestore model) to Postgres tables.
 -- Backend decision: Supabase Free (Imran, 15 Dec 2026).
 -- Every user table has Row-Level Security: users can only touch their own rows.
@@ -13,7 +13,7 @@ create table public.profiles (
   time_zone text not null default 'UTC',
   units jsonb not null default '{"weight":"kg","height":"cm","water":"ml"}'::jsonb,
   profile jsonb not null default '{}'::jsonb,       -- birthYear, sexForCalc, heightCm, ...
-  plan jsonb,                                       -- computed by @nextme/domain (§7)
+  plan jsonb,                                       -- computed by @shapeward/domain (§7)
   avatar jsonb,
   streak jsonb not null default '{"current":0,"best":0,"lastLoggedDate":null}'::jsonb,
   consents jsonb not null default '{}'::jsonb,

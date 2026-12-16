@@ -10,8 +10,8 @@ import {
   type FoodLogEntry,
   type FoodLogItem,
   type MealSlot,
-} from '@nextme/domain';
-import { EmptyState } from '@nextme/ui';
+} from '@shapeward/domain';
+import { EmptyState } from '@shapeward/ui';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -454,7 +454,7 @@ export default function TodayScreen() {
               if (view.next?.tomorrow) {
                 view.actions.planNextMeal();
                 setNotice(
-                  `Planned for tomorrow: ${view.suggestion?.candidate.title}. Build your future day by day.`,
+                  `Planned for tomorrow: ${view.suggestion?.candidate.title}. Shape your body, day by day.`,
                 );
                 return;
               }
@@ -532,7 +532,7 @@ export default function TodayScreen() {
               accessibilityLabel="Share today"
               onPress={() =>
                 void Share.share({
-                  message: `Day complete on NextMe ✓ ${totals.kcalEaten.toLocaleString()} kcal, ${totals.glassesDrunk} glasses of water, ${view.streak.current}-day streak. Meet the next you.`,
+                  message: `Day complete on Shapeward ✓ ${totals.kcalEaten.toLocaleString()} kcal, ${totals.glassesDrunk} glasses of water, ${view.streak.current}-day streak. Shape your body, day by day.`,
                 })
               }
               style={styles.shareButton}

@@ -254,7 +254,7 @@ export function Disclaimer(props: { text?: string }) {
   return (
     <Text style={[typography.caption, { color: c.slate }]}>
       {props.text ??
-        'NextMe gives general wellness guidance, not medical advice. Body visuals are a motivational illustration, not a prediction.'}
+        'Shapeward gives general wellness guidance, not medical advice. Body visuals are a motivational illustration, not a prediction.'}
     </Text>
   );
 }

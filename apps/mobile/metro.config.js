@@ -1,5 +1,5 @@
-// Monorepo Metro config: watch workspace root so @nextme/domain and
-// @nextme/ui (source-linked) resolve correctly.
+// Monorepo Metro config: watch workspace root so @shapeward/domain and
+// @shapeward/ui (source-linked) resolve correctly.
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
 

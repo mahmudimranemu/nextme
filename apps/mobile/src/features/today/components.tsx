@@ -9,7 +9,7 @@ import {
   type MealSlot,
   type Portion,
   type RankedMeal,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';

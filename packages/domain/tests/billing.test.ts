@@ -5,7 +5,7 @@ const payload = (type: string, extra: Record<string, unknown> = {}) => ({
   event: {
     type,
     app_user_id: 'user-1',
-    product_id: 'nextme_premium_yearly',
+    product_id: 'shapeward_premium_yearly',
     expiration_at_ms: Date.UTC(2028, 0, 4),
     period_type: 'TRIAL',
     ...extra,
@@ -17,7 +17,7 @@ describe('RevenueCat webhook -> entitlement (M7)', () => {
     expect(entitlementFromWebhook(payload('INITIAL_PURCHASE'))).toEqual({
       userId: 'user-1',
       premium: true,
-      productId: 'nextme_premium_yearly',
+      productId: 'shapeward_premium_yearly',
       expiresAt: '2028-01-04T00:00:00.000Z',
       inTrial: true,
     });
@@ -30,7 +30,7 @@ describe('RevenueCat webhook -> entitlement (M7)', () => {
     expect(entitlementFromWebhook({ event: { type: 'RENEWAL' } })).toBeNull();
   });
   it('plan labels', () => {
-    expect(planLabel('nextme_premium_monthly')).toContain('Monthly');
-    expect(planLabel(null)).toBe('NextMe Premium');
+    expect(planLabel('shapeward_premium_monthly')).toContain('Monthly');
+    expect(planLabel(null)).toBe('Shapeward Premium');
   });
 });

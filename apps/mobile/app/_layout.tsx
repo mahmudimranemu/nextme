@@ -25,7 +25,7 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text>NextMe…</Text>
+          <Text>Shapeward…</Text>
         </View>
       </SafeAreaProvider>
     );

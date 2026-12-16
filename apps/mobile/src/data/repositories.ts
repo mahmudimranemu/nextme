@@ -1,4 +1,4 @@
-import type { FoodLog, PlanData, Profile } from '@nextme/domain';
+import type { FoodLog, PlanData, Profile } from '@shapeward/domain';
 
 // Repository interfaces (spec §4.3): screens/hooks depend on these, never on
 // the backend SDK directly. Supabase implementations land in M2+; the

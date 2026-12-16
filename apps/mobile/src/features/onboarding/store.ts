@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   GUEST_USER_ID,
   defaultDraft,
@@ -7,8 +6,9 @@ import {
   type OnboardingDraft,
   type OnboardingStepId,
   type Plan,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { create } from 'zustand';
+import { migratingStorage } from '../../lib/storage';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 // Onboarding draft store (spec §3.1: Zustand for the onboarding draft).
@@ -99,8 +99,8 @@ export const useOnboardingStore = create<OnboardingState>()(
       clearGuest: () => set({ guestMode: false, guestDraft: null }),
     }),
     {
-      name: 'nextme-onboarding-draft',
-      storage: createJSONStorage(() => AsyncStorage),
+      name: 'shapeward-onboarding-draft',
+      storage: createJSONStorage(() => migratingStorage),
       version: 2,
       // Merge persisted draft over defaults so new fields never crash resume.
       // normalizeOnboardingStepId maps pre-merge drafts saved on 'B9' (the

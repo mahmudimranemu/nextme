@@ -104,7 +104,7 @@ export function buildPlan(
   const { startDate } = opts;
   const age = ageFromBirthYear(profile.birthYear, startDate);
   if (age < 18) {
-    return { ok: false, reason: 'under_18', message: 'NextMe plans are for adults (18+).' };
+    return { ok: false, reason: 'under_18', message: 'Shapeward plans are for adults (18+).' };
   }
 
   const notes: string[] = [];

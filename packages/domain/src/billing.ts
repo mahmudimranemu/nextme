@@ -1,8 +1,8 @@
 // M7 billing pure logic: product IDs, RevenueCat webhook -> entitlement.
 // Prices always come from store offerings, never hard-coded in the app.
 
-export const PRODUCT_YEARLY = 'nextme_premium_yearly';
-export const PRODUCT_MONTHLY = 'nextme_premium_monthly';
+export const PRODUCT_YEARLY = 'shapeward_premium_yearly';
+export const PRODUCT_MONTHLY = 'shapeward_premium_monthly';
 export const ENTITLEMENT_ID = 'premium';
 
 export interface EntitlementUpdate {
@@ -49,7 +49,7 @@ export function entitlementFromWebhook(payload: unknown): EntitlementUpdate | nu
 }
 
 export function planLabel(productId: string | null): string {
-  if (productId === PRODUCT_YEARLY) return 'NextMe Premium · Yearly';
-  if (productId === PRODUCT_MONTHLY) return 'NextMe Premium · Monthly';
-  return 'NextMe Premium';
+  if (productId === PRODUCT_YEARLY) return 'Shapeward Premium · Yearly';
+  if (productId === PRODUCT_MONTHLY) return 'Shapeward Premium · Monthly';
+  return 'Shapeward Premium';
 }

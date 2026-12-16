@@ -1,4 +1,4 @@
-# NextMe AI setup — Groq free tier
+# Shapeward AI setup — Groq free tier
 
 This switches on text food logging, photo food logging and menu scan using
 Groq's free tier (chosen 15 Dec 2026 — no card needed). Until this is done,
@@ -11,9 +11,10 @@ quota is used. AI logging needs a signed-in account (guests get a friendly
 1. Open the Groq console: https://console.groq.com — sign up / sign in
    (free plan, no card).
 2. Go to **API Keys** (https://console.groq.com/keys) → **Create API Key**,
-   name it e.g. `nextme`. Copy the key (starts with `gsk_`).
+   name it e.g. `shapeward`. Copy the key (starts with `gsk_`).
    Never paste it into chat, the app, GitHub or `.env`.
-3. In the Supabase project **NextMe**, add it as an Edge Function secret
+3. In the Supabase project (rename it to **Shapeward** in the dashboard —
+   currently still under the old name), add it as an Edge Function secret
    named exactly `GROQ_API_KEY`. (Muse can open the right dashboard page
    with you; you paste the value yourself.) The code also accepts the old
    name `AI_API_KEY` as a fallback alias, but `GROQ_API_KEY` is the one
@@ -48,7 +49,7 @@ show a calorie range, never one exact-looking number.
 ## Free-tier limits (plain language)
 
 - Roughly **30 requests/minute and 1,000 requests/day per model**, shared
-  across **all** NextMe users (it's one key), plus token caps
+  across **all** Shapeward users (it's one key), plus token caps
   (~8K tokens/minute, ~200K tokens/day per model).
 - That's plenty for testing and a small beta. If the limit is hit, the app
   says "AI is busy right now — try again in a minute" and nobody's free
@@ -60,7 +61,7 @@ show a calorie range, never one exact-looking number.
 ## Privacy caution
 
 - Food photos and meal text are sent to Groq for analysis, then discarded
-  by NextMe (never stored). Do **not** assume Groq's free tier has the
+  by Shapeward (never stored). Do **not** assume Groq's free tier has the
   same data terms as a paid plan — read Groq's current data policy /
   terms before real users send health-related photos or text, and move to
   a paid tier (Groq or another provider) before public launch if the terms

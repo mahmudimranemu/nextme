@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import goalImage from '../../../assets/welcome-goal.png';
+import { ShapewardWordmark } from '../brand/ShapewardWordmark';
 import nowImage from '../../../assets/welcome-now.png';
 
 // A2 Welcome — pixel-close to Imran's Stitch export a2_welcome.
@@ -58,6 +59,9 @@ export function WelcomeScreen(props: {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.container}>
+        <View style={styles.wordmarkWrap}>
+          <ShapewardWordmark size={24} />
+        </View>
         <View style={styles.topPillWrap}>
           <View style={styles.topPill}>
             <Text style={styles.topPillText}>Month 1 · Month 3 · Goal</Text>
@@ -123,7 +127,7 @@ export function WelcomeScreen(props: {
           <View style={styles.copyText}>
             <Text style={styles.headline}>See who you&apos;re becoming.</Text>
             <Text style={styles.sub}>
-              Other apps count your calories. NextMe shows you your future body and tells you what
+              Other apps count your calories. Shapeward shows you your future body and tells you what
               to eat next.
             </Text>
           </View>
@@ -181,6 +185,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 16,
   },
+  wordmarkWrap: { alignItems: 'center' },
   topPillWrap: { alignItems: 'center' },
   topPill: {
     backgroundColor: c.surface,

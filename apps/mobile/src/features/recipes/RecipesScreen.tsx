@@ -3,7 +3,7 @@ import {
   scaleRecipeNutrition,
   SLOT_LABELS,
   type MealSlot,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {

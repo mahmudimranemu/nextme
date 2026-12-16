@@ -281,10 +281,10 @@ export function computeReminderPlan(input: {
         if (day === 0 && input.loggedSlotsToday.includes(meal.slot)) continue;
         const [h, m] = meal.time.split(':').map(Number);
         push({
-          id: `nextme-meal-${meal.slot}-${day}`,
+          id: `shapeward-meal-${meal.slot}-${day}`,
           channel: 'meals',
           title: `${SLOT_LABELS[meal.slot]} time`,
-          body: 'Your next meal suggestion is ready in NextMe.',
+          body: 'Your next meal suggestion is ready in Shapeward.',
           dayOffset: day,
           hour: h ?? 8,
           minute: m ?? 0,
@@ -296,7 +296,7 @@ export function computeReminderPlan(input: {
       if (prefs.weighInDays.includes(weekday)) {
         const [h, m] = prefs.weighInTime.split(':').map(Number);
         push({
-          id: `nextme-weighin-${day}`,
+          id: `shapeward-weighin-${day}`,
           channel: 'weighin',
           title: 'Morning weigh-in',
           body: 'Same time, before breakfast, gives the clearest trend.',
@@ -324,7 +324,7 @@ export function computeReminderPlan(input: {
       if (pacing.onTrack || pacing.glassesLeft === 0) continue;
       const [h, m] = checkpoint.split(':').map(Number);
       push({
-        id: `nextme-water-${checkpoint}`,
+        id: `shapeward-water-${checkpoint}`,
         channel: 'water',
         title: 'Water check-in',
         body: `${pacing.glassesLeft} more ${pacing.glassesLeft === 1 ? 'glass' : 'glasses'} before ${formatTime12(addMinutes(input.sleep, -60))} to stay on track.`,
@@ -337,7 +337,7 @@ export function computeReminderPlan(input: {
   if (prefs.streak && !input.anythingLoggedToday) {
     const [h, m] = prefs.streakTime.split(':').map(Number);
     push({
-      id: 'nextme-streak-0',
+      id: 'shapeward-streak-0',
       channel: 'streak',
       title: 'Keep your streak going',
       body: 'Log a meal or a glass of water to keep today counting.',

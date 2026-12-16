@@ -1,11 +1,11 @@
 import { palette } from '../../lib/theme';
 import React, { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import { ShapewardWordmark } from '../brand/ShapewardWordmark';
 
-// A1 Splash — Stitch export a1_splash: centred NextMe wordmark (Plus Jakarta
-// Sans 40/46 bold, Ink) with a lime upward arrow on the M, tagline below.
+// A1 Splash — centred Shapeward wordmark (Plus Jakarta Sans 700, Ink,
+// lime forward arrow in the "w"), tagline below.
 // Brief splash: auto-advances to A2, tap skips.
 const c = palette;
 
@@ -19,28 +19,12 @@ export function SplashScreen(props: { onDone: () => void }) {
     <SafeAreaView style={styles.screen}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="NextMe. See who you're becoming. Continue"
+        accessibilityLabel="Shapeward. Shape your body, day by day. Continue"
         onPress={props.onDone}
         style={styles.container}
       >
-        <View style={styles.wordmark}>
-          <Text style={styles.wordmarkText}>Next</Text>
-          <View>
-            <Text style={styles.wordmarkText}>M</Text>
-            <Svg width={16} height={16} viewBox="0 0 20 20" style={styles.arrow}>
-              <Path
-                d="M5 14L14 5M14 5H7.5M14 5V11.5"
-                stroke={c.lime}
-                strokeWidth={3}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </Svg>
-          </View>
-          <Text style={[styles.wordmarkText, styles.wordmarkE]}>e</Text>
-        </View>
-        <Text style={styles.tagline}>See who you&apos;re becoming.</Text>
+        <ShapewardWordmark size={40} />
+        <Text style={styles.tagline}>Shape your body, day by day.</Text>
       </Pressable>
     </SafeAreaView>
   );
@@ -55,16 +39,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 12,
   },
-  wordmark: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  wordmarkText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 40,
-    lineHeight: 46,
-    letterSpacing: -0.6,
-    color: c.ink,
-  },
-  wordmarkE: { marginLeft: -6 },
-  arrow: { position: 'absolute', right: -10, top: 2 },
   tagline: {
     fontFamily: 'Inter_400Regular',
     fontSize: 16,

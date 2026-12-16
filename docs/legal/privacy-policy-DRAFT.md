@@ -1,13 +1,13 @@
-# NextMe Privacy Policy — DRAFT
+# Shapeward Privacy Policy — DRAFT
 
 > **DRAFT pending legal counsel review. Do not publish as-is.**
 > Placeholders in [brackets] must be completed before launch.
 
 **Effective date:** [date] · **Controller:** [legal entity name, address, country]
-**Contact:** [privacy@nextme.app]
+**Contact:** [privacy@shapeward.app]
 
-## What NextMe is
-NextMe is a diet and habit companion. It gives general wellness guidance,
+## What Shapeward is
+Shapeward is a diet and habit companion. It gives general wellness guidance,
 not medical advice. You must be 18 or older to use it.
 
 ## Data we collect
@@ -42,7 +42,7 @@ health data for advertising.
   Deletion is permanent and cascades to all your records. Web deletion
   page: [URL required by Google Play].
 - Access, correction, restriction, objection, and consent withdrawal:
-  contact [privacy@nextme.app]. Withdrawing health-data consent stops
+  contact [privacy@shapeward.app]. Withdrawing health-data consent stops
   plan/projection features.
 
 ## Retention
@@ -51,7 +51,7 @@ after analysis (unless you opt to keep them). Backups roll off within
 [30] days of deletion.
 
 ## Children
-NextMe is 18+. We do not knowingly collect data from minors.
+Shapeward is 18+. We do not knowingly collect data from minors.
 
 ## Changes
 Material changes will be announced in-app before they take effect.

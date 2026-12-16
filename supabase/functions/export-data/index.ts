@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
     ]);
   return json({
     exportedAt: new Date().toISOString(),
-    app: 'NextMe',
+    app: 'Shapeward',
     profile: profile.data?.profile ?? null,
     plan: profile.data?.plan ?? null,
     days: days.data ?? [],

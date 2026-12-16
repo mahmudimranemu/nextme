@@ -1,11 +1,12 @@
-# NextMe release checklist (M10)
+# Shapeward release checklist (M10)
 
 ## Decisions that must happen BEFORE first Play upload
-- [ ] **Android package name** — currently placeholder `com.nextme.app`
-      (dev: `com.nextme.app.dev`). It can NEVER change after first upload.
-- [ ] **Name/trademark** — "NextMe" is a working name; an existing iPhone
-      app uses it. Trademark + Play/App Store search before public launch.
-- [ ] **Logo** — final pick + icon set (adaptive icon, splash, store icon).
+- [x] **Android package name** — `com.shapeward.app`
+      (dev: `com.shapeward.app.dev`). It can NEVER change after first upload.
+- [ ] **Name/trademark** — "Shapeward" is the final name (Imran,
+      16 Dec 2026). Trademark + domain/social checks before public launch.
+- [ ] **Logo** — placeholder icon/splash/notification assets in
+      `apps/mobile/assets/brand/`; swap in final logo files when they arrive.
 - [ ] **Play developer account type** — personal accounts need 12 testers
       for 14 days of closed testing before production; organisation
       accounts are exempt.
@@ -16,7 +17,7 @@
 - [ ] Deploy Edge Functions: analyze-text, analyze-photo, scan-menu,
       revenuecat-webhook, export-data, delete-account.
 - [ ] Secrets: `GROQ_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` (never in app).
-- [ ] RevenueCat + Play products `nextme_premium_yearly/monthly`;
+- [ ] RevenueCat + Play products `shapeward_premium_yearly/monthly`;
       `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in `.env`.
 - [ ] Turn Supabase confirm-email back ON if disabled for testing.
 - [ ] Recipe catalogue dietitian review (seed values are rounded estimates).
@@ -39,14 +40,14 @@
       P119/C214/F63, goal 2027-06-21.
 
 ## Store listing draft copy
-- **Title:** NextMe: Diet & Future Body
+- **Title:** Shapeward: Diet & Future Body
 - **Short description:** See who you're becoming — and what to eat next.
-- **Full description (draft):** Other apps count your calories. NextMe
+- **Full description (draft):** Other apps count your calories. Shapeward
   shows you who you're becoming — and tells you what to eat next. Set a
   safe goal, see your future body update with your habits, log food by
   text or photo in seconds, scan restaurant menus for your best picks,
   and keep a kind streak going. No shaming, no red screens — just your
-  next meal and your next you. General wellness guidance, not medical
+  next meal, day by day. General wellness guidance, not medical
   advice. 18+.
 - **Screenshots needed:** Today (next meal + ring), Vision future body,
   Photo log result, Menu scan picks, Recipes, Progress/share card.

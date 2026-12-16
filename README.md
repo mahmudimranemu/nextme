@@ -1,6 +1,6 @@
-# NextMe
+# Shapeward
 
-**Meet the next you.** A visual, motivational diet app: see your future
+**Shape your body, day by day.** A visual, motivational diet app: see your future
 body, know what to eat next, log it in one tap.
 
 - **Status:** **M0–M10 done** (onboarding A1–B18; Today/water/weigh-in/
@@ -8,8 +8,8 @@ body, know what to eat next, log it in one tap.
   D1–D5 + J2 and menu scan E1–E3 via Edge Functions, needs `GROQ_API_KEY` secret to go live — see docs/AI-SETUP.md).
   All milestones M0–M10 built (spec §18); launch blockers remain. Blockers needing
   Imran: [`docs/OPEN-DECISIONS.md`](docs/OPEN-DECISIONS.md).
-- **Spec:** [`docs/NextMe-Developer-Spec.md`](docs/NextMe-Developer-Spec.md)
-  is the source of truth. Designs: Stitch project "NextMe Fitness App UI".
+- **Spec:** [`docs/Shapeward-Developer-Spec.md`](docs/Shapeward-Developer-Spec.md)
+  is the source of truth. Designs: Imran's Stitch project (pre-rename export).
 - **Platform:** React Native + Expo (TypeScript). Android v1.0, iOS-ready code.
 - **Backend:** **Supabase Free** (decided 15 Dec 2026) — Postgres, Auth,
   Storage, Edge Functions. Not Firebase. Push/crash reporting (FCM /
@@ -38,8 +38,8 @@ modules will need a development build instead of Expo Go).
 
 ```powershell
 # 1. Get the code (once the GitHub repo exists; for now copy this folder)
-git clone <repo-url> nextme-app
-cd nextme-app
+git clone <repo-url> shapeward-app
+cd shapeward-app
 
 # 2. Install pnpm (the package manager this project uses), once:
 npm install -g pnpm
@@ -48,7 +48,7 @@ npm install -g pnpm
 pnpm install
 
 # 4. Check the brain works (35 tests, should all pass)
-pnpm --filter @nextme/domain test
+pnpm --filter @shapeward/domain test
 
 # 5. Start the app, then scan the QR code with Expo Go on your phone
 pnpm dev
@@ -68,7 +68,7 @@ Onboarding answers work without Supabase, but creating an account and
 saving the plan (end of onboarding) needs it.
 
 1. Go to **supabase.com** → sign up (free) → **New project**.
-2. Name it **`nextme-dev`**, choose a strong database password (save it in
+2. Name it **`shapeward-dev`**, choose a strong database password (save it in
    your password manager — you won't need it day to day), pick the region
    closest to your users (spec suggests `europe-west1`-equivalent; choose
    the nearest EU region if unsure).
@@ -112,8 +112,8 @@ because every table has Row-Level Security (users can only see their own data).
 
 Water target formula vs fixed 8 glasses · regional pricing · Play account
 type · data region · 3D avatar production · recipe nutrition review ·
-Android package name (currently placeholder `com.nextme.app` — **cannot
-change after first Play upload**, confirm before release).
+Android package name `com.shapeward.app` (**cannot change after first
+Play upload**).
 
 ## How we build
 

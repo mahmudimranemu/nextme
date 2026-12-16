@@ -9,7 +9,7 @@ import {
   weightAtScrub,
   whyItChanged,
   type AvatarConfig,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -228,7 +228,7 @@ export default function VisionScreen() {
                   ? `${Math.abs(data.update.daysShifted)} days sooner than your plan ↑`
                   : data.projection.paused
                     ? 'Your projection is paused — log a few days and it wakes up.'
-                    : `At your current pace you'll reach Month 3 shape within ${daysUntil(view.date, data.stops[2]?.date ?? view.date)} days — build your future day by day.`}
+                    : `At your current pace you'll reach Month 3 shape within ${daysUntil(view.date, data.stops[2]?.date ?? view.date)} days — shape your body, day by day.`}
               </Text>
               {data.reasons.length > 0 ? (
                 <>
@@ -427,7 +427,7 @@ export default function VisionScreen() {
               accessibilityLabel="Share, weight hidden"
               onPress={() =>
                 void Share.share({
-                  message: `My NextMe goal date ${data.update.kind === 'positive' ? 'moved closer' : 'is in sight'} — ${view.streak.current}-day streak. Meet the next you.`,
+                  message: `My Shapeward goal date ${data.update.kind === 'positive' ? 'moved closer' : 'is in sight'} — ${view.streak.current}-day streak. Shape your body, day by day.`,
                 })
               }
               style={styles.secondaryButton}

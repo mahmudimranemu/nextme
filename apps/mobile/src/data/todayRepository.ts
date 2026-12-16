@@ -1,4 +1,4 @@
-import type { FoodLogEntry, StreakState } from '@nextme/domain';
+import type { FoodLogEntry, StreakState } from '@shapeward/domain';
 import { requireSupabase, supabase } from './supabaseClient';
 
 // M3 repositories: days / food_logs / weigh_ins / entitlements / favourites.

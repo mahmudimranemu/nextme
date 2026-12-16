@@ -1,4 +1,4 @@
-import { normalizeConsents, type Consents } from '@nextme/domain';
+import { normalizeConsents, type Consents } from '@shapeward/domain';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
@@ -87,7 +87,7 @@ export function PrivacyData(props: {
           weighIns: today.weighIns,
           favourites: today.favourites,
         };
-        const uri = `${FileSystem.cacheDirectory}nextme-my-data.json`;
+        const uri = `${FileSystem.cacheDirectory}shapeward-my-data.json`;
         await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2));
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, { mimeType: 'application/json' });
@@ -107,7 +107,7 @@ export function PrivacyData(props: {
     try {
       const { data, error } = await supabase.functions.invoke('export-data', { body: {} });
       if (error || !data) throw new Error('export failed');
-      const uri = `${FileSystem.cacheDirectory}nextme-my-data.json`;
+      const uri = `${FileSystem.cacheDirectory}shapeward-my-data.json`;
       await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2));
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/json' });
@@ -278,7 +278,7 @@ export function PrivacyData(props: {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Privacy policy"
-              onPress={() => void Linking.openURL('https://nextme.app/privacy')}
+              onPress={() => void Linking.openURL('https://shapeward.app/privacy')}
               style={styles.textButton}
             >
               <Text style={[t.labelSm, { color: c.evergreen }]}>Privacy policy</Text>
@@ -286,7 +286,7 @@ export function PrivacyData(props: {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="Terms"
-              onPress={() => void Linking.openURL('https://nextme.app/terms')}
+              onPress={() => void Linking.openURL('https://shapeward.app/terms')}
               style={styles.textButton}
             >
               <Text style={[t.labelSm, { color: c.evergreen }]}>Terms</Text>

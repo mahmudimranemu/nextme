@@ -292,7 +292,7 @@ export function validateStep(
       if (!draft.sexForCalc) return fail('Choose an option so we can estimate your energy needs.');
       if (draft.birthYear == null) return fail('Enter your year of birth.');
       const age = ageFromBirthYear(draft.birthYear, today);
-      if (age < 18) return fail('NextMe plans are for adults (18+).');
+      if (age < 18) return fail('Shapeward plans are for adults (18+).');
       if (age > 100) return fail('Check your year of birth.');
       return ok;
     }

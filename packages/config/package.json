@@ -3,7 +3,7 @@
     "./eslint.config.mjs": "./eslint.config.mjs",
     "./tsconfig.base.json": "./tsconfig.base.json"
   },
-  "name": "@nextme/config",
+  "name": "@shapeward/config",
   "private": true,
   "version": "0.1.0",
   "dependencies": {

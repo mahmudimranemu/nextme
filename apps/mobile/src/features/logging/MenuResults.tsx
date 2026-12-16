@@ -3,7 +3,7 @@ import {
   SLOT_LABELS,
   type MealSlot,
   type RankedMenuDish,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

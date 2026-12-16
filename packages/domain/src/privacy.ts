@@ -28,7 +28,7 @@ export function normalizeConsents(raw: unknown): Consents {
 
 export interface DataExport {
   exportedAt: string;
-  app: 'NextMe';
+  app: 'Shapeward';
   profile: unknown;
   plan: unknown;
   days: unknown[];
@@ -48,7 +48,7 @@ export function buildDataExport(input: {
   favourites: unknown[];
   entitlement: unknown;
 }): DataExport {
-  return { app: 'NextMe', ...input };
+  return { app: 'Shapeward', ...input };
 }
 
 /** Strip anything that must never leave in analytics payloads. */

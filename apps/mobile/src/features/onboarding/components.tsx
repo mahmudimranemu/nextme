@@ -1,6 +1,6 @@
-import { kgToLb, weightMorph, type AvatarConfig } from '@nextme/domain';
+import { kgToLb, weightMorph, type AvatarConfig } from '@shapeward/domain';
 import { palette } from '../../lib/theme';
-import { minTouchTarget, radius, typography } from '@nextme/ui';
+import { minTouchTarget, radius, typography } from '@shapeward/ui';
 import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';

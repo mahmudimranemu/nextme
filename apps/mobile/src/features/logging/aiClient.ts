@@ -3,7 +3,7 @@ import {
   type AiAnalysisResult,
   type AiErrorCode,
   type MealSlot,
-} from '@nextme/domain';
+} from '@shapeward/domain';
 import { supabase } from '../../data/supabaseClient';
 
 // Calls Supabase Edge Functions (analyze-text / analyze-photo / scan-menu).

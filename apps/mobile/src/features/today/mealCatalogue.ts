@@ -1,4 +1,4 @@
-import type { MealCandidate } from '@nextme/domain';
+import type { MealCandidate } from '@shapeward/domain';
 
 // M3 seed suggestions until the M8 recipe catalogue lands. Meals named in
 // Imran's Stitch designs keep their design kcal/protein; all values are

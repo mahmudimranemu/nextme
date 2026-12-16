@@ -1,7 +1,7 @@
 # Supabase local config (placeholder for M0).
 # After creating the free project (see README), link it with:
 #   supabase link --project-ref YOUR-PROJECT-REF
-project_id = "nextme"
+project_id = "shapeward"
 
 [api]
 enabled = true

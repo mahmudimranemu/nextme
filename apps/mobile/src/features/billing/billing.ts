@@ -1,4 +1,4 @@
-import { ENTITLEMENT_ID, PRODUCT_MONTHLY, PRODUCT_YEARLY } from '@nextme/domain';
+import { ENTITLEMENT_ID, PRODUCT_MONTHLY, PRODUCT_YEARLY } from '@shapeward/domain';
 
 // RevenueCat billing (M7). Stub/preview mode until Imran creates the
 // RevenueCat + Play Console accounts and sets

@@ -185,9 +185,9 @@ describe('reminder plan (§11.2)', () => {
   it('skips logged meal today, keeps future days, no streak reminder once logged', () => {
     const planReminders = computeReminderPlan(input);
     const todayMeals = planReminders.filter((r) => r.channel === 'meals' && r.dayOffset === 0);
-    expect(todayMeals.map((r) => r.id)).not.toContain('nextme-meal-breakfast-0');
-    expect(todayMeals.map((r) => r.id)).toContain('nextme-meal-lunch-0');
-    expect(planReminders.some((r) => r.id === 'nextme-meal-breakfast-1')).toBe(true);
+    expect(todayMeals.map((r) => r.id)).not.toContain('shapeward-meal-breakfast-0');
+    expect(todayMeals.map((r) => r.id)).toContain('shapeward-meal-lunch-0');
+    expect(planReminders.some((r) => r.id === 'shapeward-meal-breakfast-1')).toBe(true);
     expect(planReminders.some((r) => r.channel === 'streak')).toBe(false);
   });
   it('water nudges only when behind pacing; weigh-in Mon/Thu only', () => {
@@ -220,7 +220,7 @@ describe('reminder plan (§11.2)', () => {
       ...input,
       prefs: { ...input.prefs, mealSlots: { snack: false } },
     });
-    expect(planReminders.some((r) => r.id.startsWith('nextme-meal-snack'))).toBe(false);
+    expect(planReminders.some((r) => r.id.startsWith('shapeward-meal-snack'))).toBe(false);
   });
 });
 

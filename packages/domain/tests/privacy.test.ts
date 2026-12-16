@@ -26,7 +26,7 @@ describe('privacy (I4)', () => {
       favourites: [],
       entitlement: { premium: false },
     });
-    expect(out.app).toBe('NextMe');
+    expect(out.app).toBe('Shapeward');
     expect(out.foodLogs).toHaveLength(1);
   });
   it('analytics sanitizer strips health/food/photo fields', () => {

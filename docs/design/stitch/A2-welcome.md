@@ -1,6 +1,6 @@
 # A2 — Welcome (Stitch design reference)
 
-Source: Imran's Stitch export "NextMe — Welcome" (HTML, Dec 2026). Implemented in
+Source: Imran's Stitch export "Welcome" (HTML, Dec 2026, pre-rename). Implemented in
 `apps/mobile/src/features/onboarding/WelcomeScreen.tsx`.
 
 ## Layout (390px design width, page margin 20px, column, space-between, gap 16)
@@ -20,7 +20,7 @@ Source: Imran's Stitch export "NextMe — Welcome" (HTML, Dec 2026). Implemented
 ## Copy & actions (gap 12, centred)
 - Headline: "See who you're becoming." Plus Jakarta Sans 28/34, 700,
   letter-spacing −0.35, Ink `#14201C`.
-- Sub: "Other apps count your calories. NextMe shows you your future body and
+- Sub: "Other apps count your calories. Shapeward shows you your future body and
   tells you what to eat next." Inter 14/20, Slate `#5B6B66`.
 - CTA: full width, min-height 48, radius 14, Coral `#FF7A59`, Ink text,
   Inter 15/20 medium: "Start my journey" → advances to A2.
